@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api, calm, Destination, distM, kindLabel, Loc, Lot, Option, Place, Scenario, Turn, Zone } from '../api';
@@ -15,6 +16,7 @@ const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://cupo-rust.vercel.app
 type Trip = { id: number; option: Option; eta: number; startedAt: number; startProb: number };
 
 export default function DriverScreen({ top = 0 }: { top?: number }) {
+  const bottomInset = useSafeAreaInsets().bottom;
   const [zones, setZones] = useState<Zone[]>([]);
   const [lots, setLots] = useState<Lot[]>([]);
   const [dests, setDests] = useState<Destination[]>([]);
@@ -257,7 +259,8 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const ring = { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }], opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }) };
 
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 110 + bottomInset }} keyboardShouldPersistTaps="handled">
       {/* ---------- Mapa a pantalla completa ---------- */}
       <View style={{ height: 360 + top * 0.4 }}>
         <CupoMap area={area} zones={mapZones} lots={mapLots} dest={d} best={best} />
@@ -387,31 +390,6 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           </Pressable>
         )}
 
-        {/* Compositor: texto + micrófono */}
-        <View style={s.composer}>
-          <View style={[s.inputPill, shadow(4, 16, 0.06)]}>
-            <TextInput
-              style={s.input}
-              placeholder={listening ? 'Te escucho…' : 'Pregúntale a Cupo…'}
-              placeholderTextColor="#9AA3B2"
-              value={typed}
-              onChangeText={setTyped}
-              onSubmitEditing={send}
-              returnKeyType="send"
-            />
-            {!!typed && (
-              <Pressable style={s.sendB} onPress={send} accessibilityLabel="Enviar"><Icon name="send" size={18} color="#fff" /></Pressable>
-            )}
-          </View>
-          <Pressable onPress={toggleMic} accessibilityLabel={listening ? 'Dejar de escuchar' : 'Hablar con Cupo'}>
-            <View style={s.micWrap}>
-              <Animated.View style={[s.micRing, ring]} />
-              <LinearGradient colors={listening ? ['#EF4444', '#F97316'] : GRAD_MIC} style={[s.mic, shadow(10, 24, 0.3)]}>
-                <Icon name={listening ? 'stop' : 'mic'} size={26} color="#fff" />
-              </LinearGradient>
-            </View>
-          </Pressable>
-        </View>
         {error && <Text style={s.error}>{error}</Text>}
         {!!notice && <Pressable onPress={() => setNotice('')}><Text style={s.notice}>{notice}</Text></Pressable>}
 
@@ -542,6 +520,35 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         <Text style={s.note}>Datos de ejemplo mientras no haya auxiliares o parqueaderos conectados.</Text>
       </View>
     </ScrollView>
+
+      {/* Compositor fijo: siempre visible, sin tener que bajar con scroll */}
+      <View style={[s.composerBar, { paddingBottom: Math.max(14, bottomInset) }, shadow(-4, 20, 0.1)]}>
+        <View style={s.composer}>
+          <View style={[s.inputPill, shadow(4, 16, 0.06)]}>
+            <TextInput
+              style={s.input}
+              placeholder={listening ? 'Te escucho…' : 'Pregúntale a Cupo…'}
+              placeholderTextColor="#9AA3B2"
+              value={typed}
+              onChangeText={setTyped}
+              onSubmitEditing={send}
+              returnKeyType="send"
+            />
+            {!!typed && (
+              <Pressable style={s.sendB} onPress={send} accessibilityLabel="Enviar"><Icon name="send" size={18} color="#fff" /></Pressable>
+            )}
+          </View>
+          <Pressable onPress={toggleMic} accessibilityLabel={listening ? 'Dejar de escuchar' : 'Hablar con Cupo'}>
+            <View style={s.micWrap}>
+              <Animated.View style={[s.micRing, ring]} />
+              <LinearGradient colors={listening ? ['#EF4444', '#F97316'] : GRAD_MIC} style={[s.mic, shadow(10, 24, 0.3)]}>
+                <Icon name={listening ? 'stop' : 'mic'} size={26} color="#fff" />
+              </LinearGradient>
+            </View>
+          </Pressable>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -606,7 +613,8 @@ const s = StyleSheet.create({
   caseOnT: { ...T, fontSize: 14, fontWeight: '600', marginTop: 2 },
   caseExit: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 14, height: 34, justifyContent: 'center' },
   caseExitT: { fontFamily: FONT, color: '#fff', fontWeight: '700', fontSize: 13 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  composerBar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 18, paddingTop: 12 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   inputPill: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingLeft: 18, paddingRight: 6, height: 56 },
   input: { ...T, flex: 1, fontSize: 16, height: '100%' },
   sendB: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },

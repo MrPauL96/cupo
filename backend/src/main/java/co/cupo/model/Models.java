@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Modelo de dominio en memoria. En producción esto va a PostgreSQL + PostGIS. */
+/**
+ * Estado en memoria de lo que se muestra en vivo. Cada cambio importante también se guarda en la base
+ * de datos (ver co.cupo.persist) para tener histórico real.
+ */
 public final class Models {
     private Models() {}
 
@@ -14,6 +17,9 @@ public final class Models {
         public boolean occupied;
         public String plate;
         public Instant since;
+        /** Cuándo se actualizó este cupo por última vez y quién lo hizo (auxiliar, conductor, ejemplo, caso...). */
+        public Instant updatedAt = Instant.now();
+        public String source = "ejemplo";
 
         public long minutes() {
             return occupied && since != null ? Duration.between(since, Instant.now()).toMinutes() : 0;
@@ -55,9 +61,19 @@ public final class Models {
         public long free() {
             return spots.stream().filter(s -> !s.occupied).count();
         }
+
+        /** Momento del dato más reciente de la cuadra. */
+        public Instant updatedAt() {
+            return spots.stream().map(s -> s.updatedAt).max(Instant::compareTo).orElse(null);
+        }
+
+        /** Quién dio el dato más reciente. */
+        public String source() {
+            return spots.stream().max(java.util.Comparator.comparing(s -> s.updatedAt)).map(s -> s.source).orElse("ejemplo");
+        }
     }
 
-    /** Parqueadero privado conectado por su talanquera (entrada/salida). */
+    /** Parqueadero privado conectado por su talanquera (entrada/salida), o sin datos en vivo si aún no hay convenio. */
     public static class ParkingLot {
         public final int id;
         public final String area;
@@ -66,11 +82,22 @@ public final class Models {
         public final int capacity;
         public final int initialUsed;
         public final boolean covered;
+        /** false = todavía sin talanquera ni reportes: la ocupación es una estimación por hora. */
+        public final boolean live;
         public int used;
+        public Instant updatedAt = Instant.now();
+        public String source = "ejemplo";
+        /** Tarifa por 30 min; null = sin confirmar. Se fija con PUT /api/lots/{id}/price. */
+        public Integer pricePer30;
 
         public ParkingLot(int id, String area, String name, double lat, double lng, int capacity, int used, boolean covered) {
+            this(id, area, name, lat, lng, capacity, used, covered, true);
+        }
+
+        public ParkingLot(int id, String area, String name, double lat, double lng, int capacity, int used, boolean covered, boolean live) {
             this.id = id; this.area = area; this.name = name; this.lat = lat; this.lng = lng;
-            this.capacity = capacity; this.used = used; this.initialUsed = used; this.covered = covered;
+            this.capacity = capacity; this.used = used; this.initialUsed = used; this.covered = covered; this.live = live;
+            if (!live) this.source = "estimado";
         }
 
         public int free() {

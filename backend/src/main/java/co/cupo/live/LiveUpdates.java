@@ -33,8 +33,22 @@ public class LiveUpdates extends TextWebSocketHandler {
     }
 
     public void broadcast(String message) {
-        String json = "{\"type\":\"update\",\"at\":\"" + Instant.now() + "\",\"message\":\""
-                + message.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+        send("{\"type\":\"update\",\"at\":\"" + Instant.now() + "\",\"message\":\"" + esc(message) + "\"}");
+    }
+
+    /**
+     * Aviso que afecta a quien ya va hacia un lugar concreto ("se llenó"). La app lo compara con la opción
+     * que le recomendó (target = id de la opción, ej. "parqueadero-3") y le sugiere cambiar al plan B.
+     */
+    public void alert(String target, String message) {
+        send("{\"type\":\"alert\",\"target\":\"" + esc(target) + "\",\"at\":\"" + Instant.now() + "\",\"message\":\"" + esc(message) + "\"}");
+    }
+
+    private static String esc(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private void send(String json) {
         TextMessage msg = new TextMessage(json);
         for (WebSocketSession s : sessions) {
             try {

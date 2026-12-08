@@ -6,6 +6,11 @@ import co.cupo.model.Models.ParkingLot;
 import co.cupo.model.Models.Scenario;
 import co.cupo.model.Models.Spot;
 import co.cupo.model.Models.Zone;
+import co.cupo.persist.EventLog;
+import co.cupo.persist.LotPrice;
+import co.cupo.persist.PriceRepo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -18,15 +23,19 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Datos del piloto en memoria: Laureles, El Poblado, Envigado e Itagüí.
- * Las referencias de ubicación son reales (Google Maps); cupos, placas y parqueaderos son de ejemplo,
- * con nombres genéricos a propósito. En producción esto va a PostgreSQL + PostGIS.
+ * Estado en vivo del piloto, en memoria: Laureles, El Poblado, Envigado, Itagüí y (sin datos en vivo)
+ * Centro, Estadio, Belén y Sabaneta. Las referencias de ubicación son aproximadas; cupos, placas y parqueaderos
+ * son de ejemplo, con nombres genéricos a propósito. Cada cambio real se guarda además en la base de datos
+ * (eventos), de donde saldrá el histórico por hora. Las tarifas confirmadas también viven en la base.
  */
 @Component
 public class ParkingStore {
+    private static final Logger log = LoggerFactory.getLogger(ParkingStore.class);
     private static final String LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ";
 
     private final LiveUpdates live;
+    private final EventLog events;
+    private final PriceRepo prices;
 
     private final List<Zone> zones = List.of(
             new Zone(0, "laureles", "Cra. 70 entre Cl. 44 y Cq. 1", 6.2484, -75.5889, 6.2460, -75.5892, false, 0.30),
@@ -63,7 +72,17 @@ public class ParkingStore {
             new ParkingLot(20, "envigado", "Parqueadero del parque (cubierto)", 6.1712, -75.5862, 40, 30, true),
             new ParkingLot(21, "envigado", "Parqueadero Cl. 39 Sur (descubierto)", 6.1690, -75.5878, 25, 15, false),
             new ParkingLot(30, "itagui", "Parqueadero Parque Obrero (cubierto)", 6.1728, -75.6114, 35, 28, true),
-            new ParkingLot(31, "itagui", "Parqueadero Cra. 52 (descubierto)", 6.1704, -75.6099, 30, 20, false));
+            new ParkingLot(31, "itagui", "Parqueadero Cra. 52 (descubierto)", 6.1704, -75.6099, 30, 20, false),
+            // Barrios nuevos: ubicaciones aproximadas y SIN datos en vivo (live = false). La ocupación es una estimación
+            // por hora hasta que haya talanquera o reportes de conductores.
+            new ParkingLot(40, "centro", "Parqueadero Parque Berrío (cubierto)", 6.2514, -75.5640, 60, 36, true, false),
+            new ParkingLot(41, "centro", "Parqueadero Parque Bolívar (cubierto)", 6.2530, -75.5678, 50, 30, true, false),
+            new ParkingLot(42, "estadio", "Parqueadero Estadio (descubierto)", 6.2552, -75.5894, 80, 48, false, false),
+            new ParkingLot(43, "estadio", "Parqueadero Cl. 48 (cubierto)", 6.2540, -75.5870, 40, 24, true, false),
+            new ParkingLot(44, "belen", "Parqueadero Parque de Belén (cubierto)", 6.2310, -75.6035, 30, 18, true, false),
+            new ParkingLot(45, "belen", "Parqueadero Cra. 76 Belén (descubierto)", 6.2290, -75.6020, 25, 15, false, false),
+            new ParkingLot(46, "sabaneta", "Parqueadero Parque de Sabaneta (cubierto)", 6.1512, -75.6155, 35, 21, true, false),
+            new ParkingLot(47, "sabaneta", "Parqueadero Cl. 70 Sur (descubierto)", 6.1523, -75.6170, 25, 15, false, false));
 
     private final List<Destination> destinations = List.of(
             new Destination(0, "laureles", "Primer Parque de Laureles", List.of("primer parque", "parque de laureles"), 6.2458, -75.5935),
@@ -77,7 +96,12 @@ public class ParkingStore {
             new Destination(20, "envigado", "Parque de Envigado", List.of("envigado"), 6.1700, -75.5874),
             new Destination(21, "envigado", "Cra. 43A con Cl. 37 Sur", List.of("43a", "37 sur"), 6.1711, -75.5883),
             new Destination(30, "itagui", "Parque Obrero de Itagüí", List.of("itagui", "parque obrero"), 6.1720, -75.6117),
-            new Destination(31, "itagui", "Cl. 51 con Cra. 50, Itagüí", List.of("calle 51", "cl 51"), 6.1722, -75.6089));
+            new Destination(31, "itagui", "Cl. 51 con Cra. 50, Itagüí", List.of("calle 51", "cl 51"), 6.1722, -75.6089),
+            new Destination(40, "centro", "Parque Berrío", List.of("berrio", "centro de medellin", "el centro"), 6.2518, -75.5636),
+            new Destination(41, "centro", "Parque Bolívar", List.of("parque bolivar", "bolivar"), 6.2527, -75.5683),
+            new Destination(42, "estadio", "Estadio Atanasio Girardot", List.of("estadio", "atanasio", "atanasio girardot"), 6.2566, -75.5905),
+            new Destination(44, "belen", "Parque de Belén", List.of("belen", "parque de belen"), 6.2306, -75.6038),
+            new Destination(46, "sabaneta", "Parque de Sabaneta", List.of("sabaneta", "parque de sabaneta"), 6.1515, -75.6162));
 
     private final List<Scenario> scenarios = List.of(
             new Scenario("lluvia-laureles", "Aguacero en Laureles", "Jueves 3:00 p. m.", "laureles", 0, 10, true,
@@ -104,9 +128,16 @@ public class ParkingStore {
     /** Hora simulada por un caso de demo; null = hora real. */
     private volatile Double simHour;
 
-    public ParkingStore(LiveUpdates live) {
+    public ParkingStore(LiveUpdates live, EventLog events, PriceRepo prices) {
         this.live = live;
+        this.events = events;
+        this.prices = prices;
         randomize();
+        try {
+            for (LotPrice p : prices.findAll()) lots.stream().filter(l -> l.id == p.lotId).forEach(l -> l.pricePer30 = p.pricePer30);
+        } catch (Exception e) {
+            log.warn("No pude leer las tarifas guardadas: {}", e.getMessage());
+        }
         // Cupo de ejemplo "olvidado": lleva más de 9 h ocupado
         Spot forgotten = zone(1).spots.get(2);
         forgotten.occupied = true;
@@ -160,6 +191,7 @@ public class ParkingStore {
                 s.occupied = true;
                 s.plate = randomPlate();
                 s.since = Instant.now().minus(Duration.ofMinutes(15 + (i * 37) % 90));
+                s.source = "caso";
             }
             double step = (double) n / Math.max(1, free);
             for (int k = 0; k < free; k++) {
@@ -167,14 +199,22 @@ public class ParkingStore {
                 s.occupied = false; s.plate = null; s.since = null;
             }
         });
-        for (ParkingLot l : lots) l.used = sc.lotsUsed().getOrDefault(l.id, l.initialUsed);
+        for (ParkingLot l : lots) {
+            l.used = sc.lotsUsed().getOrDefault(l.id, l.initialUsed);
+            l.source = l.live ? "caso" : "estimado";
+            l.updatedAt = Instant.now();
+        }
         live.broadcast("Caso de demo: " + sc.title() + " (" + sc.when() + ").");
         return sc;
     }
 
     public synchronized void resetScenario() {
         simHour = null;
-        for (ParkingLot l : lots) l.used = l.initialUsed;
+        for (ParkingLot l : lots) {
+            l.used = l.initialUsed;
+            l.source = l.live ? "ejemplo" : "estimado";
+            l.updatedAt = Instant.now();
+        }
         randomize();
         live.broadcast("Datos en vivo de nuevo.");
     }
@@ -189,7 +229,11 @@ public class ParkingStore {
         s.occupied = true;
         s.plate = p.isEmpty() ? randomPlate() : p;
         s.since = Instant.now();
+        s.updatedAt = Instant.now();
+        s.source = "auxiliar";
+        events.spot("auxiliar", zoneId, index, true);
         live.broadcast("Auxiliar: cupo " + (index + 1) + " de " + z.name + " ocupado (" + s.plate + ").");
+        if (z.free() == 0) live.alert("zona-" + z.id, z.name + " se llenó.");
         return s;
     }
 
@@ -202,26 +246,44 @@ public class ParkingStore {
         s.occupied = false;
         s.plate = null;
         s.since = null;
+        s.updatedAt = Instant.now();
+        s.source = "auxiliar";
+        events.spot("auxiliar", zoneId, index, false);
         live.broadcast("Auxiliar: cupo " + (index + 1) + " de " + z.name + " liberado. Cobro $" + fee + ".");
         return fee;
     }
 
-    public synchronized ParkingLot gate(int lotId, boolean entry) {
+    /** Entrada o salida en la talanquera. {@code source} = "talanquera" (real) o "simulador" (demo). */
+    public synchronized ParkingLot gate(int lotId, boolean entry, String source) {
         ParkingLot l = lot(lotId);
+        boolean wasFull = l.free() == 0;
         if (entry && l.used < l.capacity) l.used++;
         else if (!entry && l.used > 0) l.used--;
         else return l;
+        l.updatedAt = Instant.now();
+        l.source = source;
+        events.gate(source, lotId, l.used);
         live.broadcast("Talanquera " + l.name.split(" \\(")[0] + ": " + (entry ? "entrada" : "salida") + ".");
+        if (!wasFull && l.free() == 0) live.alert("parqueadero-" + l.id, l.name.split(" \\(")[0] + " se llenó.");
         return l;
     }
 
     /** Aparta un cupo en un parqueadero privado por 15 minutos (demo: se descuenta de inmediato). */
     public synchronized Instant reserve(int lotId) {
         ParkingLot l = lot(lotId);
+        if (!l.live) throw new Conflict("Este parqueadero todavía no está conectado: no se puede apartar");
         if (l.used >= l.capacity) throw new Conflict("Ya no hay cupo para apartar");
         l.used++;
         live.broadcast("Cupo apartado en " + l.name.split(" \\(")[0] + " por 15 min.");
+        if (l.free() == 0) live.alert("parqueadero-" + l.id, l.name.split(" \\(")[0] + " se llenó.");
         return Instant.now().plus(Duration.ofMinutes(15));
+    }
+
+    /** Fija la tarifa confirmada (por 30 min) de un parqueadero y la guarda en la base. */
+    public synchronized void setPrice(int lotId, int pricePer30) {
+        ParkingLot l = lot(lotId);
+        l.pricePer30 = pricePer30;
+        prices.save(new LotPrice(lotId, pricePer30));
     }
 
     public static long fee(long minutes) {
@@ -257,7 +319,7 @@ public class ParkingStore {
         return sb.append(100 + r.nextInt(900)).toString();
     }
 
-    static String normalize(String s) {
+    public static String normalize(String s) {
         return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
     }

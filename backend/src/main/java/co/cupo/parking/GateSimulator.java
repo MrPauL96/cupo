@@ -20,7 +20,8 @@ public class GateSimulator {
     public void tick() {
         if (store.simHour() != null) return; // durante un caso de demo no movemos los datos
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        var conectados = store.lots().stream().filter(l -> l.live).toList();
+        var conectados = store.lots().stream().filter(l -> l.live && !l.operated).toList();
+        if (conectados.isEmpty()) return;
         store.gate(conectados.get(r.nextInt(conectados.size())).id, r.nextBoolean(), "simulador");
     }
 }

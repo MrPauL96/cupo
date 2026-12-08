@@ -178,6 +178,14 @@ function recommend(d: Destination, eta: number, rain: boolean): Option[] {
   return out.sort((a, b) => b.score - a.score);
 }
 
+const mockOperator = (lotId: number, code: string, used: (l: RawLot) => number): Promise<Lot> => {
+  const l = lots.find((x) => x.id === lotId);
+  if (!l) return Promise.reject(new Error('Parqueadero no existe'));
+  if (!/^\d{6}$/.test(code.trim())) return Promise.reject(new Error('Código incorrecto para este parqueadero.'));
+  l.used = Math.max(0, Math.min(l.capacity, used(l)));
+  emit(`${l.name.split(' (')[0]}: ${l.capacity - l.used} cupos libres (dato del parqueadero).`);
+  return later({ ...lotsDto().find((x) => x.id === lotId)!, confidence: 'vivo', ageMinutes: 0, source: 'parqueadero', live: true });
+};
 const later = <T,>(v: T, ms = 120) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 const destById = (id: number) => dests.find((d) => d.id === id) ?? dests[0];
 
@@ -197,6 +205,11 @@ export const mockApi = {
   stats: (_deviceId: string) => later({ weekReports: 0, weekConfirmed: 0 }),
   tripStart: (_deviceId: string, _optionId: string, _promised: number, _destName: string) => later({ id: 0 }),
   tripOutcome: (_id: number, _parked: boolean) => later({ ok: true }),
+  // Vista previa: cualquier código de 6 dígitos sirve
+  operatorLogin: (lotId: number, code: string) => mockOperator(lotId, code, (l) => l.used),
+  operatorAdjust: (lotId: number, code: string, delta: number) => mockOperator(lotId, code, (l) => l.used - delta),
+  operatorSetFree: (lotId: number, code: string, free: number) => mockOperator(lotId, code, (l) => l.capacity - free),
+  operatorPrice: (lotId: number, code: string, _pricePer30: number) => mockOperator(lotId, code, (l) => l.used).then(() => ({ ok: true })),
   scenarios: () => later(SCENARIOS.map(({ hour, zonesFree, lotsUsed, ...s }) => s)),
   applyScenario: (id: string) => {
     const sc = SCENARIOS.find((s) => s.id === id);

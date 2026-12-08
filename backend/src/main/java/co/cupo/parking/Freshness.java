@@ -9,7 +9,7 @@ public final class Freshness {
     private Freshness() {}
 
     /** Fuentes que vienen de la realidad (no del simulador ni de los datos de ejemplo). */
-    public static final Set<String> REAL = Set.of("auxiliar", "talanquera", "conductor");
+    public static final Set<String> REAL = Set.of("auxiliar", "talanquera", "conductor", "parqueadero");
     /** Pasado este tiempo un dato real deja de contar como "en vivo". */
     public static final long LIVE_MINUTES = 30;
 
@@ -31,6 +31,7 @@ public final class Freshness {
             case "auxiliar" -> "el auxiliar de zona";
             case "talanquera" -> "la talanquera";
             case "conductor" -> "conductores";
+            case "parqueadero" -> "el parqueadero";
             default -> "";
         };
         return switch (confidence) {

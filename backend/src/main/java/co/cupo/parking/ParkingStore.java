@@ -8,6 +8,8 @@ import co.cupo.model.Models.Spot;
 import co.cupo.model.Models.Zone;
 import co.cupo.persist.EventLog;
 import co.cupo.persist.LotPrice;
+import co.cupo.persist.LotState;
+import co.cupo.persist.LotStateRepo;
 import co.cupo.persist.PriceRepo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +38,7 @@ public class ParkingStore {
     private final LiveUpdates live;
     private final EventLog events;
     private final PriceRepo prices;
+    private final LotStateRepo states;
 
     private final List<Zone> zones = List.of(
             new Zone(0, "laureles", "Cra. 70 entre Cl. 44 y Cq. 1", 6.2484, -75.5889, 6.2460, -75.5892, false, 0.30),
@@ -128,11 +131,20 @@ public class ParkingStore {
     /** Hora simulada por un caso de demo; null = hora real. */
     private volatile Double simHour;
 
-    public ParkingStore(LiveUpdates live, EventLog events, PriceRepo prices) {
+    public ParkingStore(LiveUpdates live, EventLog events, PriceRepo prices, LotStateRepo states) {
         this.live = live;
         this.events = events;
         this.prices = prices;
+        this.states = states;
         randomize();
+        try {
+            for (LotState st : states.findAll()) lots.stream().filter(l -> l.id == st.lotId).forEach(l -> {
+                l.operated = true; l.live = true; l.used = Math.min(st.used, l.capacity);
+                l.source = "parqueadero"; l.updatedAt = st.updatedAt;
+            });
+        } catch (Exception e) {
+            log.warn("No pude leer los conteos de parqueaderos aliados: {}", e.getMessage());
+        }
         try {
             for (LotPrice p : prices.findAll()) lots.stream().filter(l -> l.id == p.lotId).forEach(l -> l.pricePer30 = p.pricePer30);
         } catch (Exception e) {
@@ -200,6 +212,7 @@ public class ParkingStore {
             }
         });
         for (ParkingLot l : lots) {
+            if (l.operated) continue;
             l.used = sc.lotsUsed().getOrDefault(l.id, l.initialUsed);
             l.source = l.live ? "caso" : "estimado";
             l.updatedAt = Instant.now();
@@ -211,6 +224,7 @@ public class ParkingStore {
     public synchronized void resetScenario() {
         simHour = null;
         for (ParkingLot l : lots) {
+            if (l.operated) continue;
             l.used = l.initialUsed;
             l.source = l.live ? "ejemplo" : "estimado";
             l.updatedAt = Instant.now();
@@ -277,6 +291,24 @@ public class ParkingStore {
         live.broadcast("Cupo apartado en " + l.name.split(" \\(")[0] + " por 15 min.");
         if (l.free() == 0) live.alert("parqueadero-" + l.id, l.name.split(" \\(")[0] + " se llenó.");
         return Instant.now().plus(Duration.ofMinutes(15));
+    }
+
+    /** Conteo que da el propio parqueadero (modo parqueadero): desde aquí el parqueadero queda "en vivo". */
+    public synchronized ParkingLot operatorSetFree(int lotId, int free) {
+        ParkingLot l = lot(lotId);
+        if (free < 0 || free > l.capacity) throw new Conflict("Los cupos libres deben estar entre 0 y " + l.capacity + ".");
+        boolean wasFull = l.free() == 0;
+        l.operated = true;
+        l.live = true;
+        l.used = l.capacity - free;
+        l.source = "parqueadero";
+        l.updatedAt = Instant.now();
+        states.save(new LotState(lotId, l.used, l.updatedAt));
+        events.gate("parqueadero", lotId, l.used);
+        String name = l.name.split(" \\(")[0];
+        live.broadcast(name + ": " + free + " cupos libres (dato del parqueadero).");
+        if (!wasFull && free == 0) live.alert("parqueadero-" + l.id, name + " se llenó.");
+        return l;
     }
 
     /** Fija la tarifa confirmada (por 30 min) de un parqueadero y la guarda en la base. */

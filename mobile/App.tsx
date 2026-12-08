@@ -5,9 +5,11 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import DriverScreen from './src/screens/DriverScreen';
 import AttendantScreen from './src/screens/AttendantScreen';
+import LotScreen from './src/screens/LotScreen';
 import { C, FONT, GRAD, shadow } from './src/theme';
 
-type Tab = 'driver' | 'attendant';
+type Tab = 'driver' | 'attendant' | 'lot';
+const TAB_LABEL: Record<Tab, string> = { driver: 'Conductor', attendant: 'Auxiliar', lot: 'Parqueadero' };
 
 // Versión web: fuente y marco de celular en pantallas grandes (en el celular ocupa toda la pantalla)
 if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('cupo-web')) {
@@ -31,7 +33,7 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <StatusBar style="dark" />
-      {tab === 'driver' ? <DriverScreen top={top + 52} /> : <AttendantScreen top={top + 52} />}
+      {tab === 'driver' ? <DriverScreen top={top + 52} /> : tab === 'attendant' ? <AttendantScreen top={top + 52} /> : <LotScreen top={top + 52} />}
 
       {/* Barra flotante */}
       <View style={[s.bar, { top }]} pointerEvents="box-none">
@@ -42,9 +44,9 @@ function Shell() {
           <Text style={s.brandT}>Cupo</Text>
         </View>
         <View style={[s.seg, shadow(6, 20, 0.12)]}>
-          {(['driver', 'attendant'] as Tab[]).map((t) => (
+          {(['driver', 'attendant', 'lot'] as Tab[]).map((t) => (
             <Pressable key={t} onPress={() => setTab(t)} style={[s.segB, tab === t && s.segOn]}>
-              <Text style={[s.segT, tab === t && { color: '#fff' }]}>{t === 'driver' ? 'Conductor' : 'Auxiliar'}</Text>
+              <Text style={[s.segT, tab === t && { color: '#fff' }]}>{TAB_LABEL[t]}</Text>
             </Pressable>
           ))}
         </View>
@@ -63,12 +65,12 @@ export default function App() {
 
 const s = StyleSheet.create({
   bar: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingLeft: 5, paddingRight: 14, height: 44 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingLeft: 5, paddingRight: 12, height: 44 },
   logo: { width: 34, height: 34, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   logoT: { color: '#fff', fontWeight: '800', fontSize: 18, fontFamily: FONT },
   brandT: { fontWeight: '800', fontSize: 17, color: C.ink, fontFamily: FONT, letterSpacing: -0.3 },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, padding: 4, height: 44 },
-  segB: { paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
+  segB: { paddingHorizontal: 10, borderRadius: 999, justifyContent: 'center' },
   segOn: { backgroundColor: C.ink },
-  segT: { fontWeight: '700', fontSize: 13, color: C.mute, fontFamily: FONT },
+  segT: { fontWeight: '700', fontSize: 12, color: C.mute, fontFamily: FONT },
 });

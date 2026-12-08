@@ -83,7 +83,9 @@ public final class Models {
         public final int initialUsed;
         public final boolean covered;
         /** false = todavía sin talanquera ni reportes: la ocupación es una estimación por hora. */
-        public final boolean live;
+        public boolean live;
+        /** true = el propio parqueadero actualiza sus cupos (modo parqueadero): ni el simulador ni los casos lo tocan. */
+        public boolean operated;
         public int used;
         public Instant updatedAt = Instant.now();
         public String source = "ejemplo";

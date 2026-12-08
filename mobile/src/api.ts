@@ -117,6 +117,16 @@ const realApi = {
     http<{ id: number }>('/api/trips', { method: 'POST', body: JSON.stringify({ deviceId, optionId, promised, destName }) }),
   tripOutcome: (id: number, parked: boolean) =>
     http<{ ok: boolean }>(`/api/trips/${id}/outcome`, { method: 'POST', body: JSON.stringify({ parked }) }),
+  /** Modo parqueadero: cada parqueadero aliado recibe de Cupo un código de 6 dígitos. */
+  operatorLogin: (lotId: number, code: string) =>
+    http<Lot>('/api/operator/login', { method: 'POST', body: JSON.stringify({ lotId, code }) }),
+  /** delta = +1 salió un carro, -1 entró un carro. */
+  operatorAdjust: (lotId: number, code: string, delta: number) =>
+    http<Lot>(`/api/operator/lots/${lotId}/adjust`, { method: 'POST', headers: { 'X-Lot-Code': code }, body: JSON.stringify({ delta }) }),
+  operatorSetFree: (lotId: number, code: string, free: number) =>
+    http<Lot>(`/api/operator/lots/${lotId}/free`, { method: 'POST', headers: { 'X-Lot-Code': code }, body: JSON.stringify({ free }) }),
+  operatorPrice: (lotId: number, code: string, pricePer30: number) =>
+    http<{ ok: boolean }>(`/api/operator/lots/${lotId}/price`, { method: 'PUT', headers: { 'X-Lot-Code': code }, body: JSON.stringify({ pricePer30 }) }),
 };
 
 // EXPO_PUBLIC_API_URL=mock → backend simulado dentro de la app (vista previa web, sin Spring Boot)

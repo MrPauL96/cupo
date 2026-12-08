@@ -38,7 +38,6 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const [searching, setSearching] = useState(false);
   const [myLoc, setMyLoc] = useState<Loc | null>(null);
   const [notice, setNotice] = useState('');
-  const [showCases, setShowCases] = useState(false);
   const [showAdjust, setShowAdjust] = useState(false);
   const [trip, setTrip] = useState<Trip | null>(null); // "voy en camino"
   const [routeAlert, setRouteAlert] = useState<{ msg: string; alt: Option | null } | null>(null);
@@ -311,6 +310,31 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
 
         {!reply && !heard && !thinking && <Text style={s.h1}>¿A dónde vas?</Text>}
 
+        {/* Carrusel de prompts: toca uno para ver a Cupo responder de una */}
+        {!reply && !heard && !thinking && (
+          <>
+            <Text style={s.tryLabel}>Prueba preguntarle esto</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8, marginBottom: 20 }}>
+              {scenarios.map((sc) => (
+                <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.tryCard, { backgroundColor: sc.rain ? '#0C4A6E' : '#1E1B4B' }]}>
+                  <View style={s.tryIcon}><Icon name={sc.rain ? 'rain' : 'spark'} size={16} color="#fff" /></View>
+                  <Text style={s.tryQuote} numberOfLines={3}>“{sc.say}”</Text>
+                  <Text style={s.tryWhen} numberOfLines={1}>{sc.when}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </>
+        )}
+        {active && (
+          <View style={s.caseOn}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.caseOnK}>Caso de demo · {active.when}</Text>
+              <Text style={s.caseOnT}>{active.lesson}</Text>
+            </View>
+            <Pressable onPress={exitScenario} style={s.caseExit}><Text style={s.caseExitT}>Salir</Text></Pressable>
+          </View>
+        )}
+
         {/* Conversación */}
         {!!heard && (
           <View style={s.userB}><Text style={s.userT}>{heard}</Text></View>
@@ -493,39 +517,6 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           );
         })}
 
-        {/* Casos de ejemplo: colapsados, para no competir con la recomendación real */}
-        <Pressable onPress={() => setShowCases((v) => !v)} style={s.casesToggle}>
-          <Text style={s.casesToggleT}>{active ? `Probando: ${active.title}` : 'Probar un caso de ejemplo'}</Text>
-          <Icon name={showCases ? 'minus' : 'plus'} size={14} color={C.mute} />
-        </Pressable>
-        {showCases && (
-          <>
-            {active && (
-              <View style={s.caseOn}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.caseOnK}>Caso de demo · {active.when}</Text>
-                  <Text style={s.caseOnT}>{active.lesson}</Text>
-                </View>
-                <Pressable onPress={exitScenario} style={s.caseExit}><Text style={s.caseExitT}>Salir</Text></Pressable>
-              </View>
-            )}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8, marginTop: 10 }}>
-              {scenarios.map((sc) => {
-                const on = active?.id === sc.id;
-                return (
-                  <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, on && s.caseActive]}>
-                    <View style={[s.caseIcon, { backgroundColor: sc.rain ? '#E0F2FE' : C.soft }]}>
-                      <Icon name={sc.rain ? 'rain' : 'clock'} size={16} color={sc.rain ? '#0369A1' : C.blue} />
-                    </View>
-                    <Text style={s.caseTitle} numberOfLines={1}>{sc.title}</Text>
-                    <Text style={s.caseWhen} numberOfLines={1}>{sc.when}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </>
-        )}
-
         {/* En vivo */}
         {events.length > 0 && (
           <View style={s.feed}>
@@ -625,6 +616,11 @@ const s = StyleSheet.create({
   calmFill: { height: 7, borderRadius: 4 },
   reserve: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, height: 52, borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)' },
   reserveT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 13 },
+  tryLabel: { ...T, color: C.mute, fontSize: 13, fontWeight: '700', marginBottom: 10 },
+  tryCard: { width: 190, borderRadius: 20, padding: 14, justifyContent: 'space-between', minHeight: 120 },
+  tryIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  tryQuote: { fontFamily: FONT, color: '#fff', fontSize: 14, fontWeight: '700', lineHeight: 19, fontStyle: 'italic' },
+  tryWhen: { fontFamily: FONT, color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '700', marginTop: 10 },
   casesToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, paddingVertical: 4 },
   casesToggleT: { ...T, color: C.mute, fontSize: 13, fontWeight: '700' },
   case: { width: 150, backgroundColor: C.card, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: C.line },

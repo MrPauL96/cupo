@@ -120,9 +120,9 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   }, [listening]);
 
   const best = picked ?? options[0];
-  // Lo que se muestra en la tarjeta grande: la respuesta del agente si hablaste, o la mejor opción de una vez si no.
-  const heroPick = agentPick ?? best;
-  const heroAlt = agentAlt ?? options.find((o) => o.id !== heroPick?.id) ?? null;
+  // La tarjeta grande solo aparece cuando hablaste con el agente o probaste un caso; si no, no hace ruido.
+  const heroPick = agentPick;
+  const heroAlt = agentAlt;
   const goTo = (o: Option) => Linking.openURL(wazeUrl(o.lat, o.lng));
 
   const ask = async (text: string, rainNow: boolean = rain, loc: Loc | null = myLoc) => {
@@ -182,7 +182,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
     stopSpeaking();
     clearAgent();
     try { await api.applyScenario(sc.id); } catch { return; }
-    setActive(sc); setRain(sc.rain); setEta(sc.eta); setDest(sc.destination);
+    setActive(sc); setRain(sc.rain); setEta(sc.eta); setDest(sc.destination); setCustom(null);
     ask(sc.say, sc.rain);
   };
   const exitScenario = async () => { await api.resetScenario().catch(() => {}); setActive(null); setRain(false); clearAgent(); refresh(); };

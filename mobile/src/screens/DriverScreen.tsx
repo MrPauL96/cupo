@@ -292,9 +292,8 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         )}
         {trip && (
           <View style={s.tripB}>
-            <Text style={s.tripK}>Voy en camino</Text>
-            <Text style={s.tripT} numberOfLines={2}>{trip.option.name}</Text>
-            <Text style={s.tripSub}>Te aviso si cambia algo. Cuando llegues, cuéntanos cómo te fue.</Text>
+            <Text style={s.tripK}>En camino</Text>
+            <Text style={s.tripT} numberOfLines={1}>{trip.option.name}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
               <Pressable style={s.tripYes} onPress={() => endTrip(true)}><Text style={s.tripYesT}>Ya parqué</Text></Pressable>
               <Pressable style={s.tripNo} onPress={() => endTrip(false)}><Text style={s.tripNoT}>No encontré cupo</Text></Pressable>
@@ -303,12 +302,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           </View>
         )}
 
-        {!reply && !heard && !thinking && (
-          <>
-            <Text style={s.h1}>¿A dónde vas hoy?</Text>
-            <Text style={s.lead}>Dímelo por voz y te digo dónde hay cupo antes de llegar.</Text>
-          </>
-        )}
+        {!reply && !heard && !thinking && <Text style={s.h1}>¿A dónde vas?</Text>}
 
         {/* Conversación */}
         {!!heard && (
@@ -350,14 +344,11 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               <View style={s.stat}><Icon name="shield" size={16} color="#fff" /><Text style={s.statT}>Riesgo {agentPick.riskLevel}</Text></View>
               <View style={s.stat}><Icon name="parking" size={16} color="#fff" /><Text style={s.statT}>{agentPick.freeNow >= 0 ? `${agentPick.freeNow} libres` : 'Sin dato'}</Text></View>
             </View>
-            {agentPick.reasons.length > 0 && <Text style={s.pickWhy}>{agentPick.reasons.join(' · ')}</Text>}
-            {!!agentPick.dataNote && <Text style={s.pickWhy}>{agentPick.dataNote}</Text>}
-            {!!agentPick.priceNote && <Text style={s.pickWhy}>{agentPick.priceNote}</Text>}
+            {!!(agentPick.reasons[0] || agentPick.dataNote) && (
+              <Text style={s.pickWhy} numberOfLines={1}>{[agentPick.reasons[0], agentPick.dataNote, agentPick.priceNote].filter(Boolean).join(' · ')}</Text>
+            )}
             <View style={s.calm}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={s.calmT}>{calmPct >= 90 ? 'Tranquilo' : calmPct >= 70 ? 'Bastante seguro' : 'Ojo, está apretado'}</Text>
-                <Text style={s.calmT}>{calmPct}% de que parqueas{agentAlt ? ' con tu plan B' : ''}</Text>
-              </View>
+              <Text style={s.calmT}>{calmPct}% tranquilidad</Text>
               <View style={s.calmBar}><View style={[s.calmFill, { width: `${calmPct}%`, backgroundColor: calmPct >= 90 ? '#6EE7B7' : calmPct >= 70 ? '#FDE68A' : '#FCA5A5' }]} /></View>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
@@ -388,9 +379,9 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               <Icon name={agentAlt.kind === 'zona' ? 'pin' : 'parking'} size={20} color={agentAlt.kind === 'zona' ? C.free : C.blue} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={s.altK}>Si prefieres {agentAlt.kind === 'zona' ? 'en la calle (pública)' : 'parqueadero privado'}</Text>
+              <Text style={s.altK}>Plan B</Text>
               <Text style={s.optName} numberOfLines={1}>{agentAlt.name}</Text>
-              <Text style={s.optSub}>{agentAlt.probability}% prob. · {agentAlt.walkMinutes} min caminando · riesgo {agentAlt.riskLevel}</Text>
+              <Text style={s.optSub}>{agentAlt.probability}% · {agentAlt.walkMinutes} min</Text>
             </View>
             <Pressable onPress={() => startTrip(agentAlt)} style={s.altGo} accessibilityLabel="Llevarme a la alternativa"><Icon name="nav" size={18} color="#fff" /></Pressable>
           </Pressable>
@@ -421,8 +412,6 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             </View>
           </Pressable>
         </View>
-        {!reply && !thinking && <Text style={s.hint}>Ej.: "Voy para la UPB, llego en 15 minutos y va a llover"</Text>}
-
         {error && <Text style={s.error}>{error}</Text>}
         {!!notice && <Pressable onPress={() => setNotice('')}><Text style={s.notice}>{notice}</Text></Pressable>}
 
@@ -436,7 +425,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             <Pressable onPress={exitScenario} style={s.caseExit}><Text style={s.caseExitT}>Salir</Text></Pressable>
           </View>
         ) : null}
-        <Text style={s.h2}>Prueba un caso</Text>
+        <Text style={s.h2}>Casos</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8 }}>
           {scenarios.map((sc) => (
             <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, active?.id === sc.id && { borderColor: C.blue, borderWidth: 2 }]}>
@@ -466,7 +455,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           ))}
         </ScrollView>
         <View style={s.searchRow}>
-          <TextInput style={s.search} placeholder="Buscar otro lugar (ej. Plaza Mayor)" placeholderTextColor="#9AA3B2"
+          <TextInput style={s.search} placeholder="Buscar otro lugar" placeholderTextColor="#9AA3B2"
             value={search} onChangeText={setSearch} onSubmitEditing={runSearch} returnKeyType="search" />
           <Pressable style={s.searchB} onPress={runSearch} accessibilityLabel="Buscar lugar">
             {searching ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="send" size={18} color="#fff" />}
@@ -499,7 +488,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         </View>
 
         {/* Opciones */}
-        <Text style={s.h2}>Opciones cerca</Text>
+        <Text style={s.h2}>Opciones</Text>
         <View style={s.seg}>
           {([['todas', 'Todas'], ['zona', 'En la calle'], ['parqueadero', 'Privados']] as const).map(([k, t]) => (
             <Pressable key={k} onPress={() => setFilter(k)} style={[s.segB, filter === k && s.segOn]}>
@@ -518,7 +507,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.optName} numberOfLines={1}>{o.name}</Text>
-                <Text style={s.optSub} numberOfLines={1}>{o.kind === 'parqueadero' ? 'Privado' : 'Pública · calle'} · {o.walkMinutes} min · {o.freeNow >= 0 ? `${o.freeNow} libres` : 'sin dato'}{o.confidence ? ` · ${o.confidence === 'vivo' ? 'En vivo' : o.confidence === 'sin_dato' ? 'Sin datos en vivo' : 'Estimado'}` : ''}</Text>
+                <Text style={s.optSub} numberOfLines={1}>{o.walkMinutes} min · {o.freeNow >= 0 ? `${o.freeNow} libres` : 'sin dato'}</Text>
               </View>
               <View style={[s.risk, { backgroundColor: riskColor(o.riskLevel) + '1A' }]}>
                 <View style={[s.riskDot, { backgroundColor: riskColor(o.riskLevel) }]} />
@@ -531,7 +520,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         {/* En vivo */}
         {events.length > 0 && (
           <View style={s.feed}>
-            <Text style={s.feedH}>Actividad en vivo</Text>
+            <Text style={s.feedH}>En vivo</Text>
             {events.slice(0, 4).map((e, i) => (
               <View key={i} style={s.feedRow}>
                 <Text style={s.feedTime}>{new Date(e.at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</Text>
@@ -540,7 +529,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             ))}
           </View>
         )}
-        <Text style={s.note}>Los cupos son de ejemplo hasta que haya auxiliares y talanqueras conectados. Lo marcado como estimado o sin datos no es en vivo. La predicción mezcla una fórmula con el histórico que vaya reuniendo Cupo.</Text>
+        <Text style={s.note}>Datos de ejemplo mientras no haya auxiliares o parqueaderos conectados.</Text>
       </View>
     </ScrollView>
   );
@@ -649,7 +638,7 @@ const s = StyleSheet.create({
   chipSmOn: { backgroundColor: C.ink },
   chipSmT: { fontFamily: FONT, color: C.mute, fontWeight: '700', fontSize: 12 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  search: { ...T, flex: 1, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15 },
+  search: { ...T, flex: 1, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 14 },
   searchB: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   alertB: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 16, padding: 12, marginBottom: 12 },
   alertT: { ...T, fontSize: 14, fontWeight: '700', color: '#991B1B' },

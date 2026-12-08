@@ -10,7 +10,7 @@ import CupoMap from '../components/CupoMap';
 import Icon from '../components/Icon';
 import { useLive } from '../useLive';
 import { isYes, listen, say, stopSpeaking } from '../voice';
-import { C, FONT, GRAD, GRAD_MIC, gmapsUrl, probColor, probLabel, riskColor, shadow, wazeUrl } from '../theme';
+import { C, FONT, GRAD, GRAD_MIC, gmapsUrl, probColor, probLabel, shadow, wazeUrl } from '../theme';
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://cupo-rust.vercel.app';
 type Trip = { id: number; option: Option; eta: number; startedAt: number; startProb: number };
@@ -499,9 +499,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           const on = o.id === best?.id;
           return (
             <Pressable key={o.id} onPress={() => setPicked(o)} style={[s.opt, on && { borderColor: C.blue, backgroundColor: '#F5F8FF' }]}>
-              <View style={[s.ring, { borderColor: probColor(o.probability) }]}>
-                <Text style={[s.ringT, { color: probColor(o.probability) }]}>{o.probability}%</Text>
-              </View>
+              <View style={[s.dot, { backgroundColor: probColor(o.probability) }]} />
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Icon name={o.kind === 'zona' ? 'pin' : 'parking'} size={13} color={o.kind === 'zona' ? C.free : C.blue} />
@@ -509,10 +507,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
                 </View>
                 <Text style={s.optSub} numberOfLines={1}>{o.walkMinutes} min · {o.freeNow >= 0 ? `${o.freeNow} libres` : 'sin dato'}</Text>
               </View>
-              <View style={[s.risk, { backgroundColor: riskColor(o.riskLevel) + '1A' }]}>
-                <View style={[s.riskDot, { backgroundColor: riskColor(o.riskLevel) }]} />
-                <Text style={[s.riskT, { color: riskColor(o.riskLevel) }]}>{o.riskLevel}</Text>
-              </View>
+              <Text style={[s.optStatus, { color: probColor(o.probability) }]} numberOfLines={1}>{probLabel(o.probability)}</Text>
             </Pressable>
           );
         })}
@@ -653,13 +648,10 @@ const s = StyleSheet.create({
   stepB: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
 
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, padding: 12, marginBottom: 10, borderWidth: 1.5, borderColor: 'transparent' },
-  ring: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  ringT: { fontFamily: FONT, fontSize: 14, fontWeight: '800' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
   optName: { ...T, fontWeight: '700', fontSize: 15 },
   optSub: { ...T, color: C.mute, fontSize: 13, marginTop: 2 },
-  risk: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
-  riskDot: { width: 6, height: 6, borderRadius: 3 },
-  riskT: { fontFamily: FONT, fontSize: 12, fontWeight: '700' },
+  optStatus: { fontFamily: FONT, fontSize: 13, fontWeight: '800', maxWidth: 92, textAlign: 'right' },
 
   feed: { backgroundColor: C.card, borderRadius: 18, padding: 14, marginTop: 14 },
   feedH: { ...T, fontWeight: '800', fontSize: 14, marginBottom: 6 },

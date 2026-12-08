@@ -2,7 +2,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'mic' | 'stop' | 'send' | 'nav' | 'rain' | 'pin' | 'walk' | 'shield' | 'spark' | 'car' | 'clock' | 'minus' | 'plus' | 'parking' | 'check'
-  | 'thumbUp' | 'thumbDown' | 'share' | 'close';
+  | 'thumbUp' | 'thumbDown' | 'share' | 'close' | 'search';
 
 /** Íconos de línea simples dibujados con SVG (sin fuentes ni imágenes). */
 export default function Icon({ name, size = 20, color = '#0B1220', stroke = 2 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
@@ -28,6 +28,7 @@ export default function Icon({ name, size = 20, color = '#0B1220', stroke = 2 }:
       {name === 'thumbDown' && <Path d="M17 14V4h3v10h-3zm0 0l-4 7a2 2 0 0 1-2-2v-4H6a2 2 0 0 1-2-2.2l1.2-7A2 2 0 0 1 7 4h10" {...p} />}
       {name === 'share' && (<><Circle cx="18" cy="5" r="2.4" {...p} /><Circle cx="6" cy="12" r="2.4" {...p} /><Circle cx="18" cy="19" r="2.4" {...p} /><Path d="M8.1 10.9l7.8-4.3M8.1 13.1l7.8 4.3" {...p} /></>)}
       {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === 'search' && (<><Circle cx="11" cy="11" r="7" {...p} /><Path d="M21 21l-4.3-4.3" {...p} /></>)}
     </Svg>
   );
 }

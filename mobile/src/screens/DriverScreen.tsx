@@ -427,14 +427,18 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         ) : null}
         <Text style={s.h2}>Casos</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8 }}>
-          {scenarios.map((sc) => (
-            <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, active?.id === sc.id && { borderColor: C.blue, borderWidth: 2 }]}>
-              <Text style={s.caseWhen}>{sc.when} · {AREAS.find((a) => a.id === sc.area)?.name}</Text>
-              <Text style={s.caseTitle}>{sc.title}</Text>
-              <Text style={s.caseSay} numberOfLines={2}>“{sc.say}”</Text>
-              {sc.rain && <View style={s.caseRain}><Icon name="rain" size={14} color="#0369A1" /><Text style={s.caseRainT}>Lluvia</Text></View>}
-            </Pressable>
-          ))}
+          {scenarios.map((sc) => {
+            const on = active?.id === sc.id;
+            return (
+              <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, on && s.caseActive]}>
+                <View style={[s.caseIcon, { backgroundColor: sc.rain ? '#E0F2FE' : C.soft }]}>
+                  <Icon name={sc.rain ? 'rain' : 'clock'} size={16} color={sc.rain ? '#0369A1' : C.blue} />
+                </View>
+                <Text style={s.caseTitle} numberOfLines={1}>{sc.title}</Text>
+                <Text style={s.caseWhen} numberOfLines={1}>{sc.when}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {/* Destino */}
@@ -442,24 +446,29 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 8, marginBottom: 10 }}>
           {AREAS.map((a) => (
             <Pressable key={a.id} onPress={() => { const first = dests.find((x) => x.area === a.id); if (first) { setDest(first.id); setCustom(null); clearAgent(); } }} style={[s.chipSm, a.id === area && s.chipSmOn]}>
-              <Text style={[s.chipSmT, a.id === area && { color: '#fff' }]}>{a.name}</Text>
+              <Text style={[s.chipSmT, a.id === area && s.chipSmTOn]}>{a.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {dests.filter((x) => x.area === area).map((x) => (
-            <Pressable key={x.id} onPress={() => { setDest(x.id); setCustom(null); clearAgent(); }} style={[s.chip, x.id === dest && s.chipOn]}>
+            <Pressable key={x.id} onPress={() => { setDest(x.id); setCustom(null); clearAgent(); }} style={[s.chip, x.id === dest && s.chipPrimary]}>
               <Icon name="pin" size={15} color={x.id === dest ? '#fff' : C.mute} />
               <Text style={[s.chipT, x.id === dest && { color: '#fff' }]}>{x.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
         <View style={s.searchRow}>
-          <TextInput style={s.search} placeholder="Buscar otro lugar" placeholderTextColor="#9AA3B2"
-            value={search} onChangeText={setSearch} onSubmitEditing={runSearch} returnKeyType="search" />
-          <Pressable style={s.searchB} onPress={runSearch} accessibilityLabel="Buscar lugar">
-            {searching ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="send" size={18} color="#fff" />}
-          </Pressable>
+          <View style={s.search}>
+            <Icon name="search" size={16} color="#9AA3B2" />
+            <TextInput style={s.searchIn} placeholder="Buscar otro lugar" placeholderTextColor="#9AA3B2"
+              value={search} onChangeText={setSearch} onSubmitEditing={runSearch} returnKeyType="search" />
+          </View>
+          {!!search && (
+            <Pressable style={s.searchB} onPress={runSearch} accessibilityLabel="Buscar lugar">
+              {searching ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="search" size={16} color="#fff" />}
+            </Pressable>
+          )}
         </View>
         {results.map((p, i) => (
           <Pressable key={i} onPress={() => pickPlace(p)} style={[s.chip, { marginTop: 8, alignSelf: 'flex-start' }]}>
@@ -469,8 +478,9 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           <Pressable onPress={nearMe} style={s.chip}><Icon name="pin" size={15} color={C.blue} /><Text style={[s.chipT, { color: C.blue }]}>Cerca de mí</Text></Pressable>
           {custom && (
-            <Pressable onPress={() => { setCustom(null); clearAgent(); }} style={[s.chip, s.chipOn]}>
-              <Text style={[s.chipT, { color: '#fff' }]} numberOfLines={1}>Cerca de: {custom.name}  ✕</Text>
+            <Pressable onPress={() => { setCustom(null); clearAgent(); }} style={[s.chip, s.chipPrimary]}>
+              <Text style={[s.chipT, { color: '#fff' }]} numberOfLines={1}>{custom.name}</Text>
+              <Icon name="close" size={13} color="#fff" />
             </Pressable>
           )}
         </View>
@@ -586,12 +596,11 @@ const s = StyleSheet.create({
   calmFill: { height: 7, borderRadius: 4 },
   reserve: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, height: 52, borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)' },
   reserveT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 13 },
-  case: { width: 220, backgroundColor: C.card, borderRadius: 20, padding: 14, borderWidth: 1, borderColor: C.line },
-  caseWhen: { ...T, color: C.mute, fontSize: 11, fontWeight: '700' },
-  caseTitle: { ...T, fontSize: 16, fontWeight: '800', marginTop: 4 },
-  caseSay: { ...T, color: C.mute, fontSize: 13, marginTop: 6, fontStyle: 'italic' },
-  caseRain: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: '#E0F2FE', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginTop: 8 },
-  caseRainT: { fontFamily: FONT, color: '#0369A1', fontSize: 11, fontWeight: '700' },
+  case: { width: 150, backgroundColor: C.card, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: C.line },
+  caseActive: { borderColor: C.blue, backgroundColor: '#F5F8FF' },
+  caseIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  caseWhen: { ...T, color: C.mute, fontSize: 11, fontWeight: '600', marginTop: 2 },
+  caseTitle: { ...T, fontSize: 14, fontWeight: '800' },
   caseOn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#EEF4FF', borderRadius: 16, padding: 12, marginTop: 14, borderWidth: 1, borderColor: '#C7D7FE' },
   caseOnK: { ...T, color: C.blue, fontSize: 12, fontWeight: '800' },
   caseOnT: { ...T, fontSize: 14, fontWeight: '600', marginTop: 2 },
@@ -634,12 +643,15 @@ const s = StyleSheet.create({
   repRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' },
   repLabel: { fontFamily: FONT, color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
   repIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  chipSm: { backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 11, height: 32, justifyContent: 'center' },
-  chipSmOn: { backgroundColor: C.ink },
-  chipSmT: { fontFamily: FONT, color: C.mute, fontWeight: '700', fontSize: 12 },
+  chipSm: { backgroundColor: 'transparent', borderRadius: 999, paddingHorizontal: 12, height: 30, justifyContent: 'center' },
+  chipSmOn: { backgroundColor: '#EEF2FF' },
+  chipSmT: { fontFamily: FONT, color: '#9AA3B2', fontWeight: '700', fontSize: 12 },
+  chipSmTOn: { color: C.blue },
+  chipPrimary: { backgroundColor: C.blue, borderColor: C.blue },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  search: { ...T, flex: 1, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 14 },
-  searchB: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16 },
+  searchIn: { ...T, flex: 1, fontSize: 14, height: '100%' },
+  searchB: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' },
   alertB: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 16, padding: 12, marginBottom: 12 },
   alertT: { ...T, fontSize: 14, fontWeight: '700', color: '#991B1B' },
   alertGo: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: 'center', flexShrink: 1 },

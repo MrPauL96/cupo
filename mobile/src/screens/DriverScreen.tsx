@@ -460,8 +460,8 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           </View>
         )}
 
-        {/* Opciones: lo más útil primero */}
-        <Text style={s.h2}>Opciones cerca</Text>
+        {/* Opciones: sin repetir lo que ya se ve arriba */}
+        <Text style={s.h2}>Otras opciones</Text>
         <View style={s.seg}>
           {([['todas', 'Todas'], ['zona', 'En la calle'], ['parqueadero', 'Privados']] as const).map(([k, t]) => (
             <Pressable key={k} onPress={() => setFilter(k)} style={[s.segB, filter === k && s.segOn]}>
@@ -471,7 +471,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             </Pressable>
           ))}
         </View>
-        {options.filter((o) => filter === 'todas' || o.kind === filter).slice(0, 5).map((o) => {
+        {options.filter((o) => (filter === 'todas' || o.kind === filter) && o.id !== heroPick?.id && o.id !== heroAlt?.id).slice(0, 5).map((o) => {
           const on = o.id === best?.id;
           return (
             <Pressable key={o.id} onPress={() => setPicked(o)} style={[s.opt, on && { borderColor: C.blue, backgroundColor: '#F5F8FF' }]}>

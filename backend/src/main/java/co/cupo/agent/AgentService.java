@@ -51,6 +51,8 @@ public class AgentService {
                si es menor y "sePuedeApartar" es verdadero, recomienda apartar el cupo ya; si no, que tenga a mano el plan B.
             Sé honesto con los datos: si el campo "datos" de la opción principal dice que es un estimado o que no hay
             datos en vivo, dilo en pocas palabras ("es un estimado"); si dice que es en vivo, puedes decir hace cuánto.
+            NUNCA le preguntes los minutos ni si llueve: si no lo dijo, usa 10 minutos (3 si pide "cerca de mí") y
+            lluvia en falso, y responde de una vez.
             Solo usa apartarCupo si la persona lo pide con claridad, y solo en parqueaderos privados con datos en vivo.
             Si no sabes el destino, pregunta a dónde va, en una frase.
             Termina preguntando "¿Te llevo?" cuando hayas recomendado un lugar.

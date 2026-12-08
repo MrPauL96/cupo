@@ -80,6 +80,26 @@ export const AREAS: Area[] = [
     ],
     greens: [{ at: [6.172, -75.6117], rx: 0.00035, ry: 0.0003, label: 'Parque Obrero' }],
   },
+  // Barrios nuevos: sin calles dibujadas en el mapa web (en el celular se usa el mapa real).
+  { id: 'centro', name: 'Centro', center: [6.2522, -75.5658], span: 0.0095, streets: [], greens: [
+    { at: [6.2518, -75.5636], rx: 0.0004, ry: 0.0003, label: 'Parque Berrío' }, { at: [6.2527, -75.5683], rx: 0.0004, ry: 0.0003, label: 'Parque Bolívar' }] },
+  { id: 'estadio', name: 'Estadio', center: [6.2555, -75.5895], span: 0.009, streets: [], greens: [
+    { at: [6.2566, -75.5905], rx: 0.0007, ry: 0.0005, label: 'Estadio', color: '#DCE3F7' }] },
+  { id: 'belen', name: 'Belén', center: [6.2303, -75.603], span: 0.009, streets: [], greens: [
+    { at: [6.2306, -75.6038], rx: 0.0004, ry: 0.0003, label: 'Parque de Belén' }] },
+  { id: 'sabaneta', name: 'Sabaneta', center: [6.1517, -75.6162], span: 0.0085, streets: [], greens: [
+    { at: [6.1515, -75.6162], rx: 0.0004, ry: 0.0003, label: 'Parque de Sabaneta' }] },
 ];
 
 export const areaOf = (id?: string) => AREAS.find((a) => a.id === id) ?? AREAS[0];
+
+/** Zona para el mapa: las conocidas, o un cuadro vacío centrado en el lugar buscado (id "otro"). */
+export const areaFor = (id: string | undefined, dest?: { lat: number; lng: number; name: string }): Area => {
+  const known = AREAS.find((a) => a.id === id);
+  if (known) return known;
+  if (dest) {
+    return { id: 'otro', name: dest.name, center: [dest.lat, dest.lng], span: 0.009, streets: [],
+      greens: [{ at: [dest.lat, dest.lng], rx: 0.0003, ry: 0.00025, label: dest.name }] };
+  }
+  return AREAS[0];
+};

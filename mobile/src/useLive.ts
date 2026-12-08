@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MOCK, WS_URL } from './api';
 
-export type LiveEvent = { at: string; message: string };
+/** type = "alert" cuando algo que recomendamos se llenó; target = id de la opción (ej. "parqueadero-3"). */
+export type LiveEvent = { at: string; message: string; type?: 'update' | 'alert'; target?: string };
 
 /**
  * Escucha los cambios en tiempo real (WebSocket /ws del backend) y llama onUpdate en cada uno.

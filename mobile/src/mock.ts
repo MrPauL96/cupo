@@ -1,6 +1,6 @@
 // Backend simulado DENTRO de la app, para la vista previa web (EXPO_PUBLIC_API_URL=mock).
 // Copia de la lógica de Spring Boot: mismos datos de ejemplo, misma fórmula, casos de demo y agente por reglas.
-import type { AgentReply, Destination, Lot, Option, Scenario, Spot, Turn, Zone } from './api';
+import type { AgentReply, Destination, Loc, Lot, Option, Place, Scenario, Spot, Turn, Zone } from './api';
 
 type RawZone = { id: number; area: string; name: string; a: [number, number]; b: [number, number]; trees: boolean; insec: number; n: number };
 type RawSpot = { occupied: boolean; plate: string | null; since: number };
@@ -117,6 +117,13 @@ const walk = (lat: number, lng: number, d: Destination) => {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat * Math.PI) / 180) * Math.cos((d.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return Math.max(1, Math.round((2 * R * Math.asin(Math.sqrt(a))) / 80));
 };
+/** Vista previa: los lugares libres usan un radio de 800 m; los destinos del piloto, su zona. */
+const near = (d: Destination, lat: number, lng: number, area: string) => {
+  if (d.id >= 0) return d.area === area;
+  const R = 6371000, dLat = ((lat - d.lat) * Math.PI) / 180, dLng = ((lng - d.lng) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos((d.lat * Math.PI) / 180) * Math.cos((lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a)) <= 800;
+};
 const findDest = (text: string) => {
   const t = norm(text);
   return dests.find((d) => t.includes(norm(d.name)) || d.aliases.some((a) => t.includes(a)));
@@ -148,7 +155,7 @@ function recommend(d: Destination, eta: number, rain: boolean): Option[] {
     const pricePenalty = o.kind === 'parqueadero' && !rain && !night ? 18 : 0;
     out.push({ ...o, riskLevel, score: o.probability - o.risk * 70 - o.walkMinutes * (rain ? 9 : 6) - pricePenalty });
   };
-  RZ.filter((z) => z.area === d.area).forEach((z) => {
+  RZ.filter((z) => near(d, (z.a[0] + z.b[0]) / 2, (z.a[1] + z.b[1]) / 2, z.area)).forEach((z) => {
     const free = spots[z.id].filter((s) => !s.occupied).length, occ = z.n - free;
     const p = clamp(sig(1.4 * (free + occ * 0.05 * eta / 10 - shift * z.n * 1.2 - z.n * 7.5 * pressure - 0.6)), 0.03, 0.97);
     const lat = (z.a[0] + z.b[0]) / 2, lng = (z.a[1] + z.b[1]) / 2;
@@ -159,7 +166,7 @@ function recommend(d: Destination, eta: number, rain: boolean): Option[] {
     push({ id: 'zona-' + z.id, kind: 'zona', name: z.name, detail: `Pública · zona regulada en la calle · ${free} libres`, lat, lng,
       probability: Math.round(p * 100), freeNow: free, walkMinutes: walk(lat, lng, d), risk, reasons });
   });
-  lots.filter((l) => l.area === d.area).forEach((l) => {
+  lots.filter((l) => near(d, l.lat, l.lng, l.area)).forEach((l) => {
     const free = l.capacity - l.used, p = clamp(sig(1.2 * (free - shift * l.capacity * 0.5 - l.capacity * pressure - 0.6)), 0.02, 0.98);
     let risk = 0.05; const reasons: string[] = [];
     if (l.covered) reasons.push(rain ? 'Cubierto: sin riesgo por lluvia' : 'Cubierto'); else if (rain) { risk += 0.15; reasons.push('Descubierto'); }
@@ -179,6 +186,17 @@ export const mockApi = {
   lots: () => later(lotsDto()),
   destinations: () => later(dests.map(strip)),
   recommendations: (destination: number, eta: number, rain?: boolean) => later(recommend(destById(destination), eta, !!rain)),
+  recommendationsAt: (lat: number, lng: number, name: string, eta: number, rain?: boolean) =>
+    later(recommend({ id: -1, area: 'otro', name, lat, lng }, eta, !!rain)),
+  // Vista previa: solo conoce los destinos de ejemplo; la búsqueda libre de lugares necesita el backend.
+  geocode: (text: string): Promise<Place[]> => {
+    const t = norm(text);
+    return later(dests.filter((d) => t.length > 1 && (norm(d.name).includes(t) || d.aliases.some((a) => a.includes(t) || t.includes(a)))).map((d) => ({ name: d.name, lat: d.lat, lng: d.lng })));
+  },
+  report: (_optionId: string, _hasSpace: boolean, _loc: Loc, _deviceId: string) => later({ ok: true, yes: 1, no: 0 }),
+  stats: (_deviceId: string) => later({ weekReports: 0, weekConfirmed: 0 }),
+  tripStart: (_deviceId: string, _optionId: string, _promised: number, _destName: string) => later({ id: 0 }),
+  tripOutcome: (_id: number, _parked: boolean) => later({ ok: true }),
   scenarios: () => later(SCENARIOS.map(({ hour, zonesFree, lotsUsed, ...s }) => s)),
   applyScenario: (id: string) => {
     const sc = SCENARIOS.find((s) => s.id === id);
@@ -224,7 +242,7 @@ export const mockApi = {
     emit(`Auxiliar: cupo ${index + 1} de ${z.name} liberado. Cobro $${f.toLocaleString('es-CO')}.`);
     return later({ fee: f });
   },
-  agent: (text: string, history: Turn[], rain?: boolean): Promise<AgentReply> => {
+  agent: (text: string, history: Turn[], rain?: boolean, _loc?: Loc | null): Promise<AgentReply> => {
     const hi = history.length === 0 ? '¡Hola! ' : '';
     const d = findDest(text);
     if (!d) return later({ reply: `${hi}¿A dónde vas? Conozco lugares en Laureles, El Poblado, Envigado e Itagüí.`, mode: 'reglas', suggestion: null, alternative: null, destination: null }, 500);

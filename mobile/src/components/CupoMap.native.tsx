@@ -4,7 +4,7 @@ import MapView, { Circle, Marker } from 'react-native-maps';
 import { C } from '../theme';
 import type { MapProps } from './mapTypes';
 import SchematicMap from './CupoMap.schematic';
-import { areaOf } from '../areas';
+import { areaFor } from '../areas';
 
 const LAURELES = { latitude: 6.2438, longitude: -75.5928, latitudeDelta: 0.014, longitudeDelta: 0.014 };
 
@@ -20,9 +20,9 @@ export default function CupoMap(props: MapProps) {
 function RealMap({ area, zones, lots, dest, best }: MapProps) {
   const map = useRef<MapView>(null);
   useEffect(() => {
-    const a = areaOf(area);
+    const a = areaFor(area, dest);
     map.current?.animateToRegion({ latitude: a.center[0], longitude: a.center[1], latitudeDelta: a.span, longitudeDelta: a.span }, 600);
-  }, [area]);
+  }, [area, dest?.lat, dest?.lng]);
   useEffect(() => {
     if (best) map.current?.animateToRegion({ latitude: best.lat, longitude: best.lng, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 600);
   }, [best?.id]);
@@ -31,12 +31,14 @@ function RealMap({ area, zones, lots, dest, best }: MapProps) {
     <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={LAURELES} showsUserLocation>
       {zones.flatMap((z) => z.spots.map((p) => (
         <Marker key={`${z.id}-${p.index}`} coordinate={{ latitude: p.lat, longitude: p.lng }} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
-          <View style={[s.dot, { backgroundColor: p.occupied ? C.occ : C.free }]} />
+          <View style={[s.dot, { backgroundColor: p.occupied ? C.occ : C.free, opacity: z.confidence === 'vivo' ? 1 : 0.55 }]} />
         </Marker>
       )))}
       {lots.map((l) => (
         <Marker key={'l' + l.id} coordinate={{ latitude: l.lat, longitude: l.lng }} title={l.name} tracksViewChanges={false}>
-          <View style={s.lot}><Text style={s.lotT}>P · {l.free}</Text></View>
+          <View style={[s.lot, l.live === false && l.confidence !== 'vivo' && { backgroundColor: '#9AA3B2' }]}>
+            <Text style={s.lotT}>{l.live === false && l.confidence !== 'vivo' ? 'P · ?' : `P · ${l.free}`}</Text>
+          </View>
         </Marker>
       ))}
       {dest && <Marker coordinate={{ latitude: dest.lat, longitude: dest.lng }} title={dest.name} pinColor={C.ink} />}

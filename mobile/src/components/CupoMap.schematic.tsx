@@ -8,11 +8,11 @@ import type { MapProps } from './mapTypes';
  * Vista previa web: react-native-maps no funciona en navegador, así que dibujamos Laureles en SVG
  * con las calles principales trazadas sobre coordenadas reales (Google Maps). En el celular se usa el mapa real.
  */
-import { areaOf, LL } from '../areas';
+import { areaFor, LL } from '../areas';
 
 export default function CupoMap({ area, zones, lots, dest, best }: MapProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const A = areaOf(area);
+  const A = areaFor(area, dest);
   const CENTER = A.center;
   const k = size.w / A.span; // px por grado
   const AV = A.streets.filter((s) => s.w);
@@ -50,7 +50,9 @@ export default function CupoMap({ area, zones, lots, dest, best }: MapProps) {
           {/* Cupos en la calle */}
           {zones.flatMap((z) => z.spots.map((p) => {
             const [x, y] = xy([p.lat, p.lng]);
-            return <Circle key={`${z.id}-${p.index}`} cx={x} cy={y} r={4.6} fill={p.occupied ? C.occ : C.free} stroke="#fff" strokeWidth={1.6} />;
+            // En vivo = color pleno; estimado (ejemplo o dato viejo) = más tenue
+            return <Circle key={`${z.id}-${p.index}`} cx={x} cy={y} r={4.6} fill={p.occupied ? C.occ : C.free} stroke="#fff" strokeWidth={1.6}
+              opacity={z.confidence === 'vivo' ? 1 : 0.55} />;
           }))}
 
           {/* Opción elegida */}
@@ -63,11 +65,12 @@ export default function CupoMap({ area, zones, lots, dest, best }: MapProps) {
           {/* Parqueaderos privados */}
           {lots.map((l) => {
             const [x, y] = xy([l.lat, l.lng]);
-            const full = l.free === 0;
+            const unknown = l.live === false && l.confidence !== 'vivo'; // sin talanquera ni reportes
+            const full = !unknown && l.free === 0;
             return (
               <G key={'l' + l.id}>
-                <Rect x={x - 22} y={y - 11} width={44} height={22} rx={11} fill={full ? '#6B7280' : C.ink} />
-                <SvgText x={x} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle" fontFamily={FONT}>{`P · ${l.free}`}</SvgText>
+                <Rect x={x - 22} y={y - 11} width={44} height={22} rx={11} fill={unknown ? '#9AA3B2' : full ? '#6B7280' : C.ink} opacity={l.confidence === 'estimado' ? 0.8 : 1} />
+                <SvgText x={x} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle" fontFamily={FONT}>{unknown ? 'P · ?' : `P · ${l.free}`}</SvgText>
               </G>
             );
           })}

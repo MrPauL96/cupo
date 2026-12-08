@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
-import { api, calm, Destination, kindLabel, Lot, Option, Scenario, Turn, Zone } from '../api';
+import { api, calm, Destination, distM, kindLabel, Loc, Lot, Option, Place, Scenario, Turn, Zone } from '../api';
+import { getDeviceId } from '../device';
 import { AREAS } from '../areas';
 import CupoMap from '../components/CupoMap';
 import Icon from '../components/Icon';
 import { useLive } from '../useLive';
 import { isYes, listen, say, stopSpeaking } from '../voice';
-import { C, FONT, GRAD, GRAD_MIC, probColor, riskColor, shadow, wazeUrl } from '../theme';
+import { C, FONT, GRAD, GRAD_MIC, gmapsUrl, probColor, riskColor, shadow, wazeUrl } from '../theme';
+
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://cupo-rust.vercel.app';
+type Trip = { id: number; option: Option; eta: number; startedAt: number; startProb: number };
 
 export default function DriverScreen({ top = 0 }: { top?: number }) {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -25,6 +30,15 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const [agentAlt, setAgentAlt] = useState<Option | null>(null);
   const [filter, setFilter] = useState<'todas' | 'zona' | 'parqueadero'>('todas');
   const [error, setError] = useState<string | null>(null);
+  const [custom, setCustom] = useState<Place | null>(null); // lugar libre buscado (no es uno de los destinos fijos)
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<Place[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [myLoc, setMyLoc] = useState<Loc | null>(null);
+  const [notice, setNotice] = useState('');
+  const [trip, setTrip] = useState<Trip | null>(null); // "voy en camino"
+  const [routeAlert, setRouteAlert] = useState<{ msg: string; alt: Option | null } | null>(null);
+  const deviceId = useRef('');
 
   // Agente de voz
   const [listening, setListening] = useState(false);
@@ -39,19 +53,61 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [z, l, o] = await Promise.all([api.zones(), api.lots(), api.recommendations(dest, eta, rain)]);
+      const [z, l, o] = await Promise.all([
+        api.zones(), api.lots(),
+        custom ? api.recommendationsAt(custom.lat, custom.lng, custom.name, eta, rain) : api.recommendations(dest, eta, rain),
+      ]);
       setZones(z); setLots(l); setOptions(o); setError(null);
     } catch {
       setError('No me pude conectar al backend. Revisa EXPO_PUBLIC_API_URL y que el servidor esté corriendo.');
     }
-  }, [dest, eta, rain]);
+  }, [dest, eta, rain, custom]);
 
   useEffect(() => {
     api.destinations().then(setDests).catch(() => {});
     api.scenarios().then(setScenarios).catch(() => {});
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
-  const { connected, events } = useLive(() => { refresh(); });
+  useEffect(() => { getDeviceId().then((id) => { deviceId.current = id; }); }, []);
+  // Enlace compartido en la web: ?d=Plaza%20Mayor&eta=10
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sp = new URLSearchParams((globalThis as any).location?.search ?? '');
+    const place = sp.get('d');
+    if (!place) return;
+    const e = parseInt(sp.get('eta') ?? '', 10);
+    if (e >= 0 && e <= 45) setEta(e);
+    api.geocode(place).then((r) => { if (r[0]) setCustom(r[0]); }).catch(() => {});
+  }, []);
+
+  const { connected, events } = useLive((e) => {
+    refresh();
+    // Aviso: lo que te recomendamos (o a donde vas) se llenó → sugerimos el plan B
+    if (e.type !== 'alert') return;
+    const watched = trip?.option ?? agentPick;
+    if (!watched || e.target !== watched.id) return;
+    const alt = (watched.id === agentPick?.id ? agentAlt : null) ?? options.find((o) => o.id !== watched.id) ?? null;
+    setRouteAlert({ msg: e.message, alt });
+    say(e.message + (alt ? ' Te sugiero cambiar al plan B.' : ''));
+  });
+
+  // "Voy en camino": cada minuto revisamos si la opción que elegiste sigue igual de buena
+  useEffect(() => {
+    if (!trip) return;
+    const id = setInterval(async () => {
+      const remaining = Math.max(0, trip.eta - Math.round((Date.now() - trip.startedAt) / 60000));
+      try {
+        const opts = custom ? await api.recommendationsAt(custom.lat, custom.lng, custom.name, remaining, rain) : await api.recommendations(dest, remaining, rain);
+        const cur = opts.find((o) => o.id === trip.option.id);
+        if (!cur || cur.probability <= trip.startProb - 15) {
+          const alt = opts.find((o) => o.id !== trip.option.id) ?? null;
+          setRouteAlert((prev) => prev ?? { msg: `${trip.option.name} bajó a ${cur?.probability ?? 0}% de probabilidad de cupo.`, alt });
+        }
+      } catch { /* sin conexión: se reintenta en un minuto */ }
+    }, 60000);
+    return () => clearInterval(id);
+  }, [trip, custom, dest, rain]);
 
   useEffect(() => {
     if (!listening) { pulse.stopAnimation(); pulse.setValue(0); return; }
@@ -63,17 +119,21 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const best = picked ?? options[0];
   const goTo = (o: Option) => Linking.openURL(wazeUrl(o.lat, o.lng));
 
-  const ask = async (text: string, rainNow: boolean = rain) => {
+  const ask = async (text: string, rainNow: boolean = rain, loc: Loc | null = myLoc) => {
     if (!text.trim()) return;
     setHeard(text);
-    if (isYes(text) && agentPick) { say('Listo, te llevo.'); goTo(agentPick); return; }
+    if (isYes(text) && agentPick) { say('Listo, te llevo.'); startTrip(agentPick); return; }
     setThinking(true); setReply(''); setAgentPick(null); setAgentAlt(null); setReserved(null);
     try {
-      const r = await api.agent(text, history.current, rainNow);
+      const r = await api.agent(text, history.current, rainNow, loc);
       history.current = [...history.current, { role: 'user' as const, text }, { role: 'assistant' as const, text: r.reply }].slice(-8);
       setReply(r.reply);
       setMode(r.mode);
-      if (r.destination) setDest(r.destination.id);
+      if (r.destination) {
+        if (r.destination.id >= 0) { setDest(r.destination.id); setCustom(null); }
+        else setCustom({ name: r.destination.name, lat: r.destination.lat, lng: r.destination.lng });
+      }
+      if (r.reservedUntil) setReserved(new Date(r.reservedUntil).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }));
       setAgentPick(r.suggestion);
       setAgentAlt(r.alternative ?? null);
       if (r.suggestion) setPicked(r.suggestion);
@@ -103,8 +163,13 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   };
 
   const send = () => { ask(typed); setTyped(''); };
-  const d = dests.find((x) => x.id === dest);
+  const d: Destination | undefined = custom
+    ? { id: -1, area: 'otro', name: custom.name, lat: custom.lat, lng: custom.lng }
+    : dests.find((x) => x.id === dest);
   const area = d?.area ?? 'laureles';
+  // En el mapa mostramos lo que está a menos de 1,2 km del destino, sea cual sea el barrio
+  const mapZones = d ? zones.filter((z) => z.spots.length > 0 && distM(d, z.spots[0]) <= 1200) : zones;
+  const mapLots = d ? lots.filter((l) => distM(d, l) <= 1200) : lots;
 
   const clearAgent = () => { setPicked(null); setAgentPick(null); setAgentAlt(null); setReserved(null); setReply(''); setHeard(''); history.current = []; };
   const playScenario = async (sc: Scenario) => {
@@ -123,6 +188,71 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
       say(`Listo, te aparté el cupo hasta las ${t}.`);
     } catch (e) { setReserved(null); setReply((e as Error).message); }
   };
+
+  // ---------- Ubicación, búsqueda libre, reportes, en camino y compartir ----------
+  const getLoc = async (): Promise<Loc> => {
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (perm.status !== 'granted') throw new Error('Necesito el permiso de ubicación para eso.');
+    const p = await Location.getCurrentPositionAsync({});
+    const loc = { lat: p.coords.latitude, lng: p.coords.longitude };
+    setMyLoc(loc);
+    return loc;
+  };
+  const nearMe = async () => {
+    try {
+      const loc = await getLoc();
+      clearAgent();
+      setCustom({ name: 'tu ubicación', lat: loc.lat, lng: loc.lng });
+      ask('¿Dónde parqueo cerca de mí?', rain, loc);
+    } catch (e) { setNotice((e as Error).message); }
+  };
+  const runSearch = async () => {
+    const t = search.trim();
+    if (t.length < 3) return;
+    setSearching(true); setNotice('');
+    try {
+      const r = await api.geocode(t);
+      setResults(r);
+      if (r.length === 0) setNotice('No encontré ese lugar en el Valle de Aburrá. Prueba con otro nombre.');
+    } catch (e) { setNotice((e as Error).message); } finally { setSearching(false); }
+  };
+  const pickPlace = (p: Place) => { setCustom(p); setResults([]); setSearch(''); clearAgent(); };
+  const report = async (o: Option, hasSpace: boolean) => {
+    try {
+      const loc = await getLoc();
+      await api.report(o.id, hasSpace, loc, deviceId.current);
+      const st = await api.stats(deviceId.current).catch(() => null);
+      setNotice('Gracias, avisamos a otros conductores.' + (st ? ` Esta semana: ${st.weekReports} aviso(s), ${st.weekConfirmed} confirmado(s) por otros.` : ''));
+      refresh();
+    } catch (e) { setNotice((e as Error).message); }
+  };
+  const startTrip = async (o: Option) => {
+    goTo(o);
+    setRouteAlert(null);
+    try {
+      const t = await api.tripStart(deviceId.current, o.id, o.probability, d?.name ?? '');
+      setTrip({ id: t.id, option: o, eta, startedAt: Date.now(), startProb: o.probability });
+    } catch { /* sin conexión: igual te llevamos */ }
+  };
+  const endTrip = async (parked: boolean) => {
+    if (!trip) return;
+    api.tripOutcome(trip.id, parked).catch(() => {});
+    setTrip(null); setRouteAlert(null);
+    setNotice(parked ? '¡Qué bueno! Gracias por contarnos.' : 'Gracias, lo tendremos en cuenta para mejorar.');
+  };
+  const switchTo = (o: Option) => { setAgentPick(o); setPicked(o); setAgentAlt(null); setRouteAlert(null); if (trip) startTrip(o); };
+  const share = async (o: Option) => {
+    const place = d?.name ?? 'mi destino';
+    const link = `${WEB_URL}/?d=${encodeURIComponent(place)}&eta=${eta}`;
+    const msg = `Voy para ${place}. Cupo me recomendó ${o.name} (${o.probability}% de cupo, ${o.walkMinutes} min caminando). Ruta: ${gmapsUrl(o.lat, o.lng)}\nAbre Cupo: ${link}`;
+    try { await Share.share({ message: msg }); } catch {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (globalThis as any).navigator.clipboard.writeText(msg);
+        setNotice('Enlace copiado.');
+      } catch { setNotice('No pude compartir desde aquí.'); }
+    }
+  };
   const calmPct = calm(agentPick, agentAlt);
   const ring = { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }], opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }) };
 
@@ -130,7 +260,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       {/* ---------- Mapa a pantalla completa ---------- */}
       <View style={{ height: 360 + top * 0.4 }}>
-        <CupoMap area={area} zones={zones.filter((z) => z.area === area)} lots={lots.filter((l) => l.area === area)} dest={d} best={best} />
+        <CupoMap area={area} zones={mapZones} lots={mapLots} dest={d} best={best} />
         <View style={[s.live, { top: top + 6 }, shadow(4, 14, 0.12)]}>
           <View style={[s.liveDot, { backgroundColor: connected ? C.free : C.mute }]} />
           <Text style={s.liveT}>{connected ? 'En vivo' : 'Sin conexión'}</Text>
@@ -146,6 +276,32 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
       {/* ---------- Hoja inferior ---------- */}
       <View style={[s.sheet, shadow(-6, 30, 0.10)]}>
         <View style={s.handle} />
+
+        {routeAlert && (
+          <View style={s.alertB}>
+            <Text style={s.alertT}>{routeAlert.msg}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              {routeAlert.alt && (
+                <Pressable style={s.alertGo} onPress={() => switchTo(routeAlert.alt as Option)}>
+                  <Text style={s.alertGoT}>Cambiar a {routeAlert.alt.name}</Text>
+                </Pressable>
+              )}
+              <Pressable style={s.alertX} onPress={() => setRouteAlert(null)}><Text style={s.alertXT}>Seguir igual</Text></Pressable>
+            </View>
+          </View>
+        )}
+        {trip && (
+          <View style={s.tripB}>
+            <Text style={s.tripK}>Voy en camino</Text>
+            <Text style={s.tripT} numberOfLines={2}>{trip.option.name}</Text>
+            <Text style={s.tripSub}>Te aviso si cambia algo. Cuando llegues, cuéntanos cómo te fue.</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <Pressable style={s.tripYes} onPress={() => endTrip(true)}><Text style={s.tripYesT}>Ya parqué</Text></Pressable>
+              <Pressable style={s.tripNo} onPress={() => endTrip(false)}><Text style={s.tripNoT}>No encontré cupo</Text></Pressable>
+              <Pressable style={s.alertX} onPress={() => { setTrip(null); setRouteAlert(null); }}><Text style={s.alertXT}>Cancelar</Text></Pressable>
+            </View>
+          </View>
+        )}
 
         {!reply && !heard && !thinking && (
           <>
@@ -192,9 +348,11 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             <View style={s.pickStats}>
               <View style={s.stat}><Icon name="walk" size={16} color="#fff" /><Text style={s.statT}>{agentPick.walkMinutes} min</Text></View>
               <View style={s.stat}><Icon name="shield" size={16} color="#fff" /><Text style={s.statT}>Riesgo {agentPick.riskLevel}</Text></View>
-              <View style={s.stat}><Icon name="parking" size={16} color="#fff" /><Text style={s.statT}>{agentPick.freeNow} libres</Text></View>
+              <View style={s.stat}><Icon name="parking" size={16} color="#fff" /><Text style={s.statT}>{agentPick.freeNow >= 0 ? `${agentPick.freeNow} libres` : 'Sin dato'}</Text></View>
             </View>
             {agentPick.reasons.length > 0 && <Text style={s.pickWhy}>{agentPick.reasons.join(' · ')}</Text>}
+            {!!agentPick.dataNote && <Text style={s.pickWhy}>{agentPick.dataNote}</Text>}
+            {!!agentPick.priceNote && <Text style={s.pickWhy}>{agentPick.priceNote}</Text>}
             <View style={s.calm}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Text style={s.calmT}>{calmPct >= 90 ? 'Tranquilo' : calmPct >= 70 ? 'Bastante seguro' : 'Ojo, está apretado'}</Text>
@@ -203,7 +361,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               <View style={s.calmBar}><View style={[s.calmFill, { width: `${calmPct}%`, backgroundColor: calmPct >= 90 ? '#6EE7B7' : calmPct >= 70 ? '#FDE68A' : '#FCA5A5' }]} /></View>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <Pressable style={[s.go, { flex: 1, marginTop: 0 }]} onPress={() => goTo(agentPick)}>
+              <Pressable style={[s.go, { flex: 1, marginTop: 0 }]} onPress={() => startTrip(agentPick)}>
                 <Icon name="nav" size={18} color={C.blue} />
                 <Text style={s.goT}>Llevarme</Text>
               </Pressable>
@@ -213,6 +371,11 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
                   <Text style={s.reserveT}>{reserved ? `Apartado hasta ${reserved}` : 'Apartar 15 min'}</Text>
                 </Pressable>
               )}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <Pressable style={s.rep} onPress={() => report(agentPick, true)}><Text style={s.repT}>Hay cupo aquí</Text></Pressable>
+              <Pressable style={s.rep} onPress={() => report(agentPick, false)}><Text style={s.repT}>Está lleno</Text></Pressable>
+              <Pressable style={s.rep} onPress={() => share(agentPick)}><Text style={s.repT}>Compartir</Text></Pressable>
             </View>
           </LinearGradient>
         )}
@@ -226,7 +389,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               <Text style={s.optName} numberOfLines={1}>{agentAlt.name}</Text>
               <Text style={s.optSub}>{agentAlt.probability}% prob. · {agentAlt.walkMinutes} min caminando · riesgo {agentAlt.riskLevel}</Text>
             </View>
-            <Pressable onPress={() => goTo(agentAlt)} style={s.altGo} accessibilityLabel="Llevarme a la alternativa"><Icon name="nav" size={18} color="#fff" /></Pressable>
+            <Pressable onPress={() => startTrip(agentAlt)} style={s.altGo} accessibilityLabel="Llevarme a la alternativa"><Icon name="nav" size={18} color="#fff" /></Pressable>
           </Pressable>
         )}
 
@@ -258,6 +421,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         {!reply && !thinking && <Text style={s.hint}>Ej.: "Voy para la UPB, llego en 15 minutos y va a llover"</Text>}
 
         {error && <Text style={s.error}>{error}</Text>}
+        {!!notice && <Pressable onPress={() => setNotice('')}><Text style={s.notice}>{notice}</Text></Pressable>}
 
         {/* Casos de demo */}
         {active ? (
@@ -285,7 +449,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         <Text style={s.h2}>Zona</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {AREAS.map((a) => (
-            <Pressable key={a.id} onPress={() => { const first = dests.find((x) => x.area === a.id); if (first) { setDest(first.id); clearAgent(); } }} style={[s.chip, a.id === area && s.chipOn]}>
+            <Pressable key={a.id} onPress={() => { const first = dests.find((x) => x.area === a.id); if (first) { setDest(first.id); setCustom(null); clearAgent(); } }} style={[s.chip, a.id === area && s.chipOn]}>
               <Text style={[s.chipT, a.id === area && { color: '#fff' }]}>{a.name}</Text>
             </Pressable>
           ))}
@@ -293,12 +457,32 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         <Text style={s.h2}>Destino</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {dests.filter((x) => x.area === area).map((x) => (
-            <Pressable key={x.id} onPress={() => { setDest(x.id); clearAgent(); }} style={[s.chip, x.id === dest && s.chipOn]}>
+            <Pressable key={x.id} onPress={() => { setDest(x.id); setCustom(null); clearAgent(); }} style={[s.chip, x.id === dest && s.chipOn]}>
               <Icon name="pin" size={15} color={x.id === dest ? '#fff' : C.mute} />
               <Text style={[s.chipT, x.id === dest && { color: '#fff' }]}>{x.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
+        <View style={s.searchRow}>
+          <TextInput style={s.search} placeholder="Buscar otro lugar (ej. Plaza Mayor)" placeholderTextColor="#9AA3B2"
+            value={search} onChangeText={setSearch} onSubmitEditing={runSearch} returnKeyType="search" />
+          <Pressable style={s.searchB} onPress={runSearch} accessibilityLabel="Buscar lugar">
+            {searching ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="send" size={18} color="#fff" />}
+          </Pressable>
+        </View>
+        {results.map((p, i) => (
+          <Pressable key={i} onPress={() => pickPlace(p)} style={[s.chip, { marginTop: 8, alignSelf: 'flex-start' }]}>
+            <Icon name="pin" size={15} color={C.mute} /><Text style={s.chipT}>{p.name}</Text>
+          </Pressable>
+        ))}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+          <Pressable onPress={nearMe} style={s.chip}><Icon name="pin" size={15} color={C.blue} /><Text style={[s.chipT, { color: C.blue }]}>Cerca de mí</Text></Pressable>
+          {custom && (
+            <Pressable onPress={() => { setCustom(null); clearAgent(); }} style={[s.chip, s.chipOn]}>
+              <Text style={[s.chipT, { color: '#fff' }]} numberOfLines={1}>Cerca de: {custom.name}  ✕</Text>
+            </Pressable>
+          )}
+        </View>
         <View style={s.filters}>
           <View style={s.pill}>
             <Icon name="clock" size={16} color={C.mute} />
@@ -332,7 +516,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.optName} numberOfLines={1}>{o.name}</Text>
-                <Text style={s.optSub} numberOfLines={1}>{o.kind === 'parqueadero' ? 'Privado' : 'Pública · calle'} · {o.walkMinutes} min · {o.freeNow} libres</Text>
+                <Text style={s.optSub} numberOfLines={1}>{o.kind === 'parqueadero' ? 'Privado' : 'Pública · calle'} · {o.walkMinutes} min · {o.freeNow >= 0 ? `${o.freeNow} libres` : 'sin dato'}{o.confidence ? ` · ${o.confidence === 'vivo' ? 'En vivo' : o.confidence === 'sin_dato' ? 'Sin datos en vivo' : 'Estimado'}` : ''}</Text>
               </View>
               <View style={[s.risk, { backgroundColor: riskColor(o.riskLevel) + '1A' }]}>
                 <View style={[s.riskDot, { backgroundColor: riskColor(o.riskLevel) }]} />
@@ -354,7 +538,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             ))}
           </View>
         )}
-        <Text style={s.note}>Datos de ejemplo. La predicción es una fórmula simple, todavía no un modelo entrenado.</Text>
+        <Text style={s.note}>Los cupos son de ejemplo hasta que haya auxiliares y talanqueras conectados. Lo marcado como estimado o sin datos no es en vivo. La predicción mezcla una fórmula con el histórico que vaya reuniendo Cupo.</Text>
       </View>
     </ScrollView>
   );
@@ -455,4 +639,24 @@ const s = StyleSheet.create({
   feedTime: { ...T, fontSize: 12, fontWeight: '700', color: C.mute, width: 44 },
   feedT: { ...T, fontSize: 13, flex: 1 },
   note: { ...T, color: C.mute, fontSize: 12, marginTop: 14, textAlign: 'center' },
+  notice: { ...T, color: C.blue, fontSize: 13, fontWeight: '600', marginTop: 12 },
+  rep: { backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, height: 34, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  repT: { fontFamily: FONT, color: '#fff', fontWeight: '700', fontSize: 12 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  search: { ...T, flex: 1, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15 },
+  searchB: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+  alertB: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 16, padding: 12, marginBottom: 12 },
+  alertT: { ...T, fontSize: 14, fontWeight: '700', color: '#991B1B' },
+  alertGo: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: 'center', flexShrink: 1 },
+  alertGoT: { fontFamily: FONT, color: '#fff', fontWeight: '700', fontSize: 13 },
+  alertX: { backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
+  alertXT: { ...T, fontWeight: '700', fontSize: 13 },
+  tripB: { backgroundColor: '#EEF4FF', borderColor: '#C7D7FE', borderWidth: 1, borderRadius: 16, padding: 12, marginBottom: 12 },
+  tripK: { ...T, color: C.blue, fontSize: 12, fontWeight: '800' },
+  tripT: { ...T, fontSize: 16, fontWeight: '800', marginTop: 2 },
+  tripSub: { ...T, color: C.mute, fontSize: 13, marginTop: 4 },
+  tripYes: { backgroundColor: C.free, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
+  tripYesT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 13 },
+  tripNo: { backgroundColor: C.occ, borderRadius: 999, paddingHorizontal: 14, height: 36, justifyContent: 'center' },
+  tripNoT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 13 },
 });

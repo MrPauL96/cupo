@@ -31,6 +31,8 @@ export const shadow = (y = 8, blur = 24, o = 0.12) =>
 
 export const riskColor = (r: string) => (r === 'alto' ? C.occ : r === 'medio' ? C.warn : C.free);
 export const probColor = (p: number) => (p >= 70 ? C.free : p >= 40 ? C.warn : C.occ);
+/** Probabilidad en palabras, para no hablarle a alguien manejando en porcentajes. */
+export const probLabel = (p: number) => (p >= 85 ? 'Casi seguro' : p >= 65 ? 'Buena opción' : p >= 40 ? 'Está apretado' : 'Difícil');
 
 /** Abre la ruta en Waze. */
 export const wazeUrl = (lat: number, lng: number) => `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;

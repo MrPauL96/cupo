@@ -10,7 +10,7 @@ import CupoMap from '../components/CupoMap';
 import Icon from '../components/Icon';
 import { useLive } from '../useLive';
 import { isYes, listen, say, stopSpeaking } from '../voice';
-import { C, FONT, GRAD, GRAD_MIC, gmapsUrl, probColor, riskColor, shadow, wazeUrl } from '../theme';
+import { C, FONT, GRAD, GRAD_MIC, gmapsUrl, probColor, probLabel, riskColor, shadow, wazeUrl } from '../theme';
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? 'https://cupo-rust.vercel.app';
 type Trip = { id: number; option: Option; eta: number; startedAt: number; startProb: number };
@@ -38,6 +38,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const [searching, setSearching] = useState(false);
   const [myLoc, setMyLoc] = useState<Loc | null>(null);
   const [notice, setNotice] = useState('');
+  const [showCases, setShowCases] = useState(false);
   const [trip, setTrip] = useState<Trip | null>(null); // "voy en camino"
   const [routeAlert, setRouteAlert] = useState<{ msg: string; alt: Option | null } | null>(null);
   const deviceId = useRef('');
@@ -334,11 +335,11 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
         {agentPick && (
           <LinearGradient colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.pick, shadow(14, 30, 0.25)]}>
             <View style={s.pickTop}>
-              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
-                <View style={s.pickBadge}><Icon name="spark" size={12} color="#fff" /><Text style={s.pickBadgeT}>Mejor opción</Text></View>
-                <View style={s.pickBadge}><Icon name={agentPick.kind === 'zona' ? 'pin' : 'parking'} size={12} color="#fff" /><Text style={s.pickBadgeT}>{kindLabel(agentPick.kind)}</Text></View>
+              <View style={s.pickBadge}><Icon name={agentPick.kind === 'zona' ? 'pin' : 'parking'} size={12} color="#fff" /><Text style={s.pickBadgeT}>{kindLabel(agentPick.kind)}</Text></View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={s.pickPct}>{probLabel(agentPick.probability)}</Text>
+                <Text style={s.pickPctSm}>{agentPick.probability}% de cupo</Text>
               </View>
-              <Text style={s.pickPct}>{agentPick.probability}%</Text>
             </View>
             <Text style={s.pickName}>{agentPick.name}</Text>
             <Text style={s.pickSub}>{agentPick.detail}</Text>
@@ -351,7 +352,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
               <Text style={s.pickWhy} numberOfLines={1}>{[agentPick.reasons[0], agentPick.dataNote, agentPick.priceNote].filter(Boolean).join(' · ')}</Text>
             )}
             <View style={s.calm}>
-              <Text style={s.calmT}>{calmPct}% tranquilidad</Text>
+              <Text style={s.calmT}>Tranquilidad {calmPct >= 90 ? 'alta' : calmPct >= 70 ? 'media' : 'baja'}{agentAlt ? ' con tu plan B' : ''}</Text>
               <View style={s.calmBar}><View style={[s.calmFill, { width: `${calmPct}%`, backgroundColor: calmPct >= 90 ? '#6EE7B7' : calmPct >= 70 ? '#FDE68A' : '#FCA5A5' }]} /></View>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
@@ -392,32 +393,6 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
 
         {error && <Text style={s.error}>{error}</Text>}
         {!!notice && <Pressable onPress={() => setNotice('')}><Text style={s.notice}>{notice}</Text></Pressable>}
-
-        {/* Casos de demo */}
-        {active ? (
-          <View style={s.caseOn}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.caseOnK}>Caso de demo · {active.when}</Text>
-              <Text style={s.caseOnT}>{active.lesson}</Text>
-            </View>
-            <Pressable onPress={exitScenario} style={s.caseExit}><Text style={s.caseExitT}>Salir</Text></Pressable>
-          </View>
-        ) : null}
-        <Text style={s.h2}>Casos</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8 }}>
-          {scenarios.map((sc) => {
-            const on = active?.id === sc.id;
-            return (
-              <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, on && s.caseActive]}>
-                <View style={[s.caseIcon, { backgroundColor: sc.rain ? '#E0F2FE' : C.soft }]}>
-                  <Icon name={sc.rain ? 'rain' : 'clock'} size={16} color={sc.rain ? '#0369A1' : C.blue} />
-                </View>
-                <Text style={s.caseTitle} numberOfLines={1}>{sc.title}</Text>
-                <Text style={s.caseWhen} numberOfLines={1}>{sc.when}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
 
         {/* Destino */}
         <Text style={s.h2}>¿Hacia dónde?</Text>
@@ -475,8 +450,8 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           </Pressable>
         </View>
 
-        {/* Opciones */}
-        <Text style={s.h2}>Opciones</Text>
+        {/* Opciones: lo más útil primero */}
+        <Text style={s.h2}>Opciones cerca</Text>
         <View style={s.seg}>
           {([['todas', 'Todas'], ['zona', 'En la calle'], ['parqueadero', 'Privados']] as const).map(([k, t]) => (
             <Pressable key={k} onPress={() => setFilter(k)} style={[s.segB, filter === k && s.segOn]}>
@@ -505,11 +480,44 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           );
         })}
 
+        {/* Casos de ejemplo: colapsados, para no competir con la recomendación real */}
+        <Pressable onPress={() => setShowCases((v) => !v)} style={s.casesToggle}>
+          <Text style={s.casesToggleT}>{active ? `Probando: ${active.title}` : 'Probar un caso de ejemplo'}</Text>
+          <Icon name={showCases ? 'minus' : 'plus'} size={14} color={C.mute} />
+        </Pressable>
+        {showCases && (
+          <>
+            {active && (
+              <View style={s.caseOn}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.caseOnK}>Caso de demo · {active.when}</Text>
+                  <Text style={s.caseOnT}>{active.lesson}</Text>
+                </View>
+                <Pressable onPress={exitScenario} style={s.caseExit}><Text style={s.caseExitT}>Salir</Text></Pressable>
+              </View>
+            )}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 8, marginTop: 10 }}>
+              {scenarios.map((sc) => {
+                const on = active?.id === sc.id;
+                return (
+                  <Pressable key={sc.id} onPress={() => playScenario(sc)} style={[s.case, on && s.caseActive]}>
+                    <View style={[s.caseIcon, { backgroundColor: sc.rain ? '#E0F2FE' : C.soft }]}>
+                      <Icon name={sc.rain ? 'rain' : 'clock'} size={16} color={sc.rain ? '#0369A1' : C.blue} />
+                    </View>
+                    <Text style={s.caseTitle} numberOfLines={1}>{sc.title}</Text>
+                    <Text style={s.caseWhen} numberOfLines={1}>{sc.when}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
+
         {/* En vivo */}
         {events.length > 0 && (
           <View style={s.feed}>
             <Text style={s.feedH}>En vivo</Text>
-            {events.slice(0, 4).map((e, i) => (
+            {events.slice(0, 2).map((e, i) => (
               <View key={i} style={s.feedRow}>
                 <Text style={s.feedTime}>{new Date(e.at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</Text>
                 <Text style={s.feedT} numberOfLines={2}>{e.message}</Text>
@@ -577,7 +585,8 @@ const s = StyleSheet.create({
   pickTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pickBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   pickBadgeT: { fontFamily: FONT, color: '#fff', fontSize: 12, fontWeight: '700' },
-  pickPct: { fontFamily: FONT, color: '#fff', fontSize: 34, fontWeight: '800', letterSpacing: -1 },
+  pickPct: { fontFamily: FONT, color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
+  pickPctSm: { fontFamily: FONT, color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600', marginTop: 1 },
   pickName: { fontFamily: FONT, color: '#fff', fontSize: 21, fontWeight: '800', marginTop: 4, letterSpacing: -0.3 },
   pickSub: { fontFamily: FONT, color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 2 },
   pickStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
@@ -603,6 +612,8 @@ const s = StyleSheet.create({
   calmFill: { height: 7, borderRadius: 4 },
   reserve: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, height: 52, borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)' },
   reserveT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 13 },
+  casesToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, paddingVertical: 4 },
+  casesToggleT: { ...T, color: C.mute, fontSize: 13, fontWeight: '700' },
   case: { width: 150, backgroundColor: C.card, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: C.line },
   caseActive: { borderColor: C.blue, backgroundColor: '#F5F8FF' },
   caseIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },

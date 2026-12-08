@@ -372,10 +372,13 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
                 </Pressable>
               )}
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <Pressable style={s.rep} onPress={() => report(agentPick, true)}><Text style={s.repT}>Hay cupo aquí</Text></Pressable>
-              <Pressable style={s.rep} onPress={() => report(agentPick, false)}><Text style={s.repT}>Está lleno</Text></Pressable>
-              <Pressable style={s.rep} onPress={() => share(agentPick)}><Text style={s.repT}>Compartir</Text></Pressable>
+            <View style={s.repRow}>
+              <Text style={s.repLabel}>¿Confirmas el dato?</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable style={s.repIcon} onPress={() => report(agentPick, true)} accessibilityLabel="Hay cupo aquí"><Icon name="thumbUp" size={16} color="#fff" /></Pressable>
+                <Pressable style={s.repIcon} onPress={() => report(agentPick, false)} accessibilityLabel="Está lleno"><Icon name="thumbDown" size={16} color="#fff" /></Pressable>
+                <Pressable style={s.repIcon} onPress={() => share(agentPick)} accessibilityLabel="Compartir"><Icon name="share" size={16} color="#fff" /></Pressable>
+              </View>
             </View>
           </LinearGradient>
         )}
@@ -445,16 +448,15 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           ))}
         </ScrollView>
 
-        {/* Filtros */}
-        <Text style={s.h2}>Zona</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        {/* Destino */}
+        <Text style={s.h2}>¿Hacia dónde?</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 8, marginBottom: 10 }}>
           {AREAS.map((a) => (
-            <Pressable key={a.id} onPress={() => { const first = dests.find((x) => x.area === a.id); if (first) { setDest(first.id); setCustom(null); clearAgent(); } }} style={[s.chip, a.id === area && s.chipOn]}>
-              <Text style={[s.chipT, a.id === area && { color: '#fff' }]}>{a.name}</Text>
+            <Pressable key={a.id} onPress={() => { const first = dests.find((x) => x.area === a.id); if (first) { setDest(first.id); setCustom(null); clearAgent(); } }} style={[s.chipSm, a.id === area && s.chipSmOn]}>
+              <Text style={[s.chipSmT, a.id === area && { color: '#fff' }]}>{a.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
-        <Text style={s.h2}>Destino</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {dests.filter((x) => x.area === area).map((x) => (
             <Pressable key={x.id} onPress={() => { setDest(x.id); setCustom(null); clearAgent(); }} style={[s.chip, x.id === dest && s.chipOn]}>
@@ -565,7 +567,7 @@ const s = StyleSheet.create({
   botT: { ...T, fontSize: 16, lineHeight: 23, fontWeight: '500' },
   botMute: { ...T, color: C.mute, fontSize: 12, marginTop: 6 },
 
-  pick: { borderRadius: 24, padding: 18, marginBottom: 14 },
+  pick: { borderRadius: 28, padding: 20, marginBottom: 14 },
   pickTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pickBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   pickBadgeT: { fontFamily: FONT, color: '#fff', fontSize: 12, fontWeight: '700' },
@@ -640,8 +642,12 @@ const s = StyleSheet.create({
   feedT: { ...T, fontSize: 13, flex: 1 },
   note: { ...T, color: C.mute, fontSize: 12, marginTop: 14, textAlign: 'center' },
   notice: { ...T, color: C.blue, fontSize: 13, fontWeight: '600', marginTop: 12 },
-  rep: { backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, height: 34, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  repT: { fontFamily: FONT, color: '#fff', fontWeight: '700', fontSize: 12 },
+  repRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' },
+  repLabel: { fontFamily: FONT, color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600' },
+  repIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  chipSm: { backgroundColor: C.soft, borderRadius: 999, paddingHorizontal: 11, height: 32, justifyContent: 'center' },
+  chipSmOn: { backgroundColor: C.ink },
+  chipSmT: { fontFamily: FONT, color: C.mute, fontWeight: '700', fontSize: 12 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   search: { ...T, flex: 1, height: 46, backgroundColor: C.card, borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15 },
   searchB: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },

@@ -11,6 +11,14 @@ export type Area = {
   greens: { at: LL; rx: number; ry: number; label?: string; color?: string }[];
 };
 
+/** Cuadrícula sencilla centrada en un punto, para barrios sin trazado real de calles todavía. */
+function grid(lat: number, lng: number, dLat: number, dLng: number): Street[] {
+  const out: Street[] = [];
+  for (let i = -2; i <= 2; i++) out.push({ pts: [[lat + dLat, lng + dLng * i / 2], [lat - dLat, lng + dLng * i / 2]], w: i === 0 ? 8 : undefined });
+  for (let i = -2; i <= 2; i++) out.push({ pts: [[lat + dLat * i / 2, lng + dLng], [lat + dLat * i / 2, lng - dLng]], w: i === 0 ? 8 : undefined });
+  return out;
+}
+
 export const AREAS: Area[] = [
   {
     id: 'laureles', name: 'Laureles', center: [6.2437, -75.593], span: 0.0148,
@@ -80,15 +88,27 @@ export const AREAS: Area[] = [
     ],
     greens: [{ at: [6.172, -75.6117], rx: 0.00035, ry: 0.0003, label: 'Parque Obrero' }],
   },
-  // Barrios nuevos: sin calles dibujadas en el mapa web (en el celular se usa el mapa real).
-  { id: 'centro', name: 'Centro', center: [6.2522, -75.5658], span: 0.0095, streets: [], greens: [
-    { at: [6.2518, -75.5636], rx: 0.0004, ry: 0.0003, label: 'Parque Berrío' }, { at: [6.2527, -75.5683], rx: 0.0004, ry: 0.0003, label: 'Parque Bolívar' }] },
-  { id: 'estadio', name: 'Estadio', center: [6.2555, -75.5895], span: 0.009, streets: [], greens: [
-    { at: [6.2566, -75.5905], rx: 0.0007, ry: 0.0005, label: 'Estadio', color: '#DCE3F7' }] },
-  { id: 'belen', name: 'Belén', center: [6.2303, -75.603], span: 0.009, streets: [], greens: [
-    { at: [6.2306, -75.6038], rx: 0.0004, ry: 0.0003, label: 'Parque de Belén' }] },
-  { id: 'sabaneta', name: 'Sabaneta', center: [6.1517, -75.6162], span: 0.0085, streets: [], greens: [
-    { at: [6.1515, -75.6162], rx: 0.0004, ry: 0.0003, label: 'Parque de Sabaneta' }] },
+  // Barrios nuevos: cuadrícula aproximada (sin trazado real calle a calle, como sí tienen los barrios del piloto original).
+  {
+    id: 'centro', name: 'Centro', center: [6.2522, -75.5658], span: 0.0095,
+    streets: grid(6.2522, -75.5658, 0.0022, 0.0018),
+    greens: [{ at: [6.2518, -75.5636], rx: 0.0004, ry: 0.0003, label: 'Parque Berrío' }, { at: [6.2527, -75.5683], rx: 0.0004, ry: 0.0003, label: 'Parque Bolívar' }],
+  },
+  {
+    id: 'estadio', name: 'Estadio', center: [6.2555, -75.5895], span: 0.009,
+    streets: grid(6.2555, -75.5895, 0.002, 0.0017),
+    greens: [{ at: [6.2566, -75.5905], rx: 0.0007, ry: 0.0005, label: 'Estadio', color: '#DCE3F7' }],
+  },
+  {
+    id: 'belen', name: 'Belén', center: [6.2303, -75.603], span: 0.009,
+    streets: grid(6.2303, -75.603, 0.002, 0.0017),
+    greens: [{ at: [6.2306, -75.6038], rx: 0.0004, ry: 0.0003, label: 'Parque de Belén' }],
+  },
+  {
+    id: 'sabaneta', name: 'Sabaneta', center: [6.1517, -75.6162], span: 0.0085,
+    streets: grid(6.1517, -75.6162, 0.0019, 0.0016),
+    greens: [{ at: [6.1515, -75.6162], rx: 0.0004, ry: 0.0003, label: 'Parque de Sabaneta' }],
+  },
 ];
 
 export const areaOf = (id?: string) => AREAS.find((a) => a.id === id) ?? AREAS[0];

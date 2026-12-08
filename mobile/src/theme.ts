@@ -15,9 +15,11 @@ export const C = {
   warn: '#F59E0B',
 };
 
-/** Degradado principal (azul señal de tránsito → cielo). */
-export const GRAD = ['#1E3A8A', '#1D4ED8', '#0EA5E9'] as const;
-export const GRAD_MIC = ['#2563EB', '#06B6D4'] as const;
+/** Degradado principal: índigo profundo → azul → cian, con más riqueza tonal. */
+export const GRAD = ['#1B1464', '#1D3FD8', '#0EA5E9'] as const;
+export const GRAD_MIC = ['#4338CA', '#0EA5E9'] as const;
+/** Fondo del lienzo del mapa: azul noche con un leve brillo, más "lit" que el gris plano. */
+export const MAP_BG = '#101A33';
 
 export const FONT = Platform.select({ web: '"Plus Jakarta Sans", system-ui, sans-serif', default: undefined });
 

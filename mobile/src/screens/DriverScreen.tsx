@@ -39,6 +39,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   const [myLoc, setMyLoc] = useState<Loc | null>(null);
   const [notice, setNotice] = useState('');
   const [showCases, setShowCases] = useState(false);
+  const [showAdjust, setShowAdjust] = useState(false);
   const [trip, setTrip] = useState<Trip | null>(null); // "voy en camino"
   const [routeAlert, setRouteAlert] = useState<{ msg: string; alt: Option | null } | null>(null);
   const deviceId = useRef('');
@@ -120,12 +121,15 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
   }, [listening]);
 
   const best = picked ?? options[0];
+  // Lo que se muestra en la tarjeta grande: la respuesta del agente si hablaste, o la mejor opción de una vez si no.
+  const heroPick = agentPick ?? best;
+  const heroAlt = agentAlt ?? options.find((o) => o.id !== heroPick?.id) ?? null;
   const goTo = (o: Option) => Linking.openURL(wazeUrl(o.lat, o.lng));
 
   const ask = async (text: string, rainNow: boolean = rain, loc: Loc | null = myLoc) => {
     if (!text.trim()) return;
     setHeard(text);
-    if (isYes(text) && agentPick) { say('Listo, te llevo.'); startTrip(agentPick); return; }
+    if (isYes(text) && heroPick) { say('Listo, te llevo.'); startTrip(heroPick); return; }
     setThinking(true); setReply(''); setAgentPick(null); setAgentAlt(null); setReserved(null);
     try {
       const r = await api.agent(text, history.current, rainNow, loc);
@@ -256,7 +260,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
       } catch { setNotice('No pude compartir desde aquí.'); }
     }
   };
-  const calmPct = calm(agentPick, agentAlt);
+  const calmPct = calm(heroPick, heroAlt);
   const ring = { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }], opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }) };
 
   return (
@@ -330,37 +334,37 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           </View>
         )}
 
-        {/* Recomendación */}
-        {agentPick && (
+        {/* Recomendación: la del agente si hablaste, o la mejor de una vez si no */}
+        {heroPick && (
           <LinearGradient colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.pick, shadow(14, 30, 0.25)]}>
             <View style={s.pickTop}>
-              <View style={s.pickBadge}><Icon name={agentPick.kind === 'zona' ? 'pin' : 'parking'} size={12} color="#fff" /><Text style={s.pickBadgeT}>{kindLabel(agentPick.kind)}</Text></View>
+              <View style={s.pickBadge}><Icon name={heroPick.kind === 'zona' ? 'pin' : 'parking'} size={12} color="#fff" /><Text style={s.pickBadgeT}>{kindLabel(heroPick.kind)}</Text></View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={s.pickPct}>{probLabel(agentPick.probability)}</Text>
-                <Text style={s.pickPctSm}>{agentPick.probability}% de cupo</Text>
+                <Text style={s.pickPct}>{probLabel(heroPick.probability)}</Text>
+                <Text style={s.pickPctSm}>{heroPick.probability}% de cupo</Text>
               </View>
             </View>
-            <Text style={s.pickName}>{agentPick.name}</Text>
-            <Text style={s.pickSub}>{agentPick.detail}</Text>
+            <Text style={s.pickName}>{heroPick.name}</Text>
+            <Text style={s.pickSub}>{heroPick.detail}</Text>
             <View style={s.pickStats}>
-              <View style={s.stat}><Icon name="walk" size={16} color="#fff" /><Text style={s.statT}>{agentPick.walkMinutes} min</Text></View>
-              <View style={s.stat}><Icon name="shield" size={16} color="#fff" /><Text style={s.statT}>Riesgo {agentPick.riskLevel}</Text></View>
-              <View style={s.stat}><Icon name="parking" size={16} color="#fff" /><Text style={s.statT}>{agentPick.freeNow >= 0 ? `${agentPick.freeNow} libres` : 'Sin dato'}</Text></View>
+              <View style={s.stat}><Icon name="walk" size={16} color="#fff" /><Text style={s.statT}>{heroPick.walkMinutes} min</Text></View>
+              <View style={s.stat}><Icon name="shield" size={16} color="#fff" /><Text style={s.statT}>Riesgo {heroPick.riskLevel}</Text></View>
+              <View style={s.stat}><Icon name="parking" size={16} color="#fff" /><Text style={s.statT}>{heroPick.freeNow >= 0 ? `${heroPick.freeNow} libres` : 'Sin dato'}</Text></View>
             </View>
-            {!!(agentPick.reasons[0] || agentPick.dataNote) && (
-              <Text style={s.pickWhy} numberOfLines={1}>{[agentPick.reasons[0], agentPick.dataNote, agentPick.priceNote].filter(Boolean).join(' · ')}</Text>
+            {!!(heroPick.reasons[0] || heroPick.dataNote) && (
+              <Text style={s.pickWhy} numberOfLines={1}>{[heroPick.reasons[0], heroPick.dataNote, heroPick.priceNote].filter(Boolean).join(' · ')}</Text>
             )}
             <View style={s.calm}>
-              <Text style={s.calmT}>Tranquilidad {calmPct >= 90 ? 'alta' : calmPct >= 70 ? 'media' : 'baja'}{agentAlt ? ' con tu plan B' : ''}</Text>
+              <Text style={s.calmT}>Tranquilidad {calmPct >= 90 ? 'alta' : calmPct >= 70 ? 'media' : 'baja'}{heroAlt ? ' con tu plan B' : ''}</Text>
               <View style={s.calmBar}><View style={[s.calmFill, { width: `${calmPct}%`, backgroundColor: calmPct >= 90 ? '#6EE7B7' : calmPct >= 70 ? '#FDE68A' : '#FCA5A5' }]} /></View>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              <Pressable style={[s.go, { flex: 1, marginTop: 0 }]} onPress={() => startTrip(agentPick)}>
+              <Pressable style={[s.go, { flex: 1, marginTop: 0 }]} onPress={() => startTrip(heroPick)}>
                 <Icon name="nav" size={18} color={C.blue} />
                 <Text style={s.goT}>Llevarme</Text>
               </Pressable>
-              {agentPick.kind === 'parqueadero' && (
-                <Pressable style={[s.reserve, reserved && { backgroundColor: 'rgba(110,231,183,0.25)', borderColor: '#6EE7B7' }]} onPress={() => !reserved && reserve(agentPick)}>
+              {heroPick.kind === 'parqueadero' && (
+                <Pressable style={[s.reserve, reserved && { backgroundColor: 'rgba(110,231,183,0.25)', borderColor: '#6EE7B7' }]} onPress={() => !reserved && reserve(heroPick)}>
                   <Icon name={reserved ? 'check' : 'clock'} size={18} color="#fff" />
                   <Text style={s.reserveT}>{reserved ? `Apartado hasta ${reserved}` : 'Apartar 15 min'}</Text>
                 </Pressable>
@@ -369,24 +373,24 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             <View style={s.repRow}>
               <Text style={s.repLabel}>¿Confirmas el dato?</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable style={s.repIcon} onPress={() => report(agentPick, true)} accessibilityLabel="Hay cupo aquí"><Icon name="thumbUp" size={16} color="#fff" /></Pressable>
-                <Pressable style={s.repIcon} onPress={() => report(agentPick, false)} accessibilityLabel="Está lleno"><Icon name="thumbDown" size={16} color="#fff" /></Pressable>
-                <Pressable style={s.repIcon} onPress={() => share(agentPick)} accessibilityLabel="Compartir"><Icon name="share" size={16} color="#fff" /></Pressable>
+                <Pressable style={s.repIcon} onPress={() => report(heroPick, true)} accessibilityLabel="Hay cupo aquí"><Icon name="thumbUp" size={16} color="#fff" /></Pressable>
+                <Pressable style={s.repIcon} onPress={() => report(heroPick, false)} accessibilityLabel="Está lleno"><Icon name="thumbDown" size={16} color="#fff" /></Pressable>
+                <Pressable style={s.repIcon} onPress={() => share(heroPick)} accessibilityLabel="Compartir"><Icon name="share" size={16} color="#fff" /></Pressable>
               </View>
             </View>
           </LinearGradient>
         )}
-        {agentAlt && (
-          <Pressable onPress={() => setPicked(agentAlt)} style={[s.alt, shadow(4, 16, 0.06)]}>
-            <View style={[s.altIcon, { backgroundColor: agentAlt.kind === 'zona' ? '#ECFDF5' : '#EEF2FF' }]}>
-              <Icon name={agentAlt.kind === 'zona' ? 'pin' : 'parking'} size={20} color={agentAlt.kind === 'zona' ? C.free : C.blue} />
+        {heroAlt && (
+          <Pressable onPress={() => setPicked(heroAlt)} style={[s.alt, shadow(4, 16, 0.06)]}>
+            <View style={[s.altIcon, { backgroundColor: heroAlt.kind === 'zona' ? '#ECFDF5' : '#EEF2FF' }]}>
+              <Icon name={heroAlt.kind === 'zona' ? 'pin' : 'parking'} size={20} color={heroAlt.kind === 'zona' ? C.free : C.blue} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.altK}>Plan B</Text>
-              <Text style={s.optName} numberOfLines={1}>{agentAlt.name}</Text>
-              <Text style={s.optSub}>{agentAlt.probability}% · {agentAlt.walkMinutes} min</Text>
+              <Text style={s.optName} numberOfLines={1}>{heroAlt.name}</Text>
+              <Text style={s.optSub}>{heroAlt.probability}% · {heroAlt.walkMinutes} min</Text>
             </View>
-            <Pressable onPress={() => startTrip(agentAlt)} style={s.altGo} accessibilityLabel="Llevarme a la alternativa"><Icon name="nav" size={18} color="#fff" /></Pressable>
+            <Pressable onPress={() => startTrip(heroAlt)} style={s.altGo} accessibilityLabel="Llevarme a la alternativa"><Icon name="nav" size={18} color="#fff" /></Pressable>
           </Pressable>
         )}
 
@@ -436,18 +440,25 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
             </Pressable>
           )}
         </View>
-        <View style={s.filters}>
-          <View style={s.pill}>
-            <Icon name="clock" size={16} color={C.mute} />
-            <Pressable style={s.stepB} onPress={() => setEta(Math.max(0, eta - 5))}><Icon name="minus" size={16} /></Pressable>
-            <Text style={s.pillT}>{eta} min</Text>
-            <Pressable style={s.stepB} onPress={() => setEta(Math.min(45, eta + 5))}><Icon name="plus" size={16} /></Pressable>
+        {/* Minutos y lluvia: el agente ya los entiende por voz, esto es solo para ajustar a mano */}
+        <Pressable onPress={() => setShowAdjust((v) => !v)} style={s.casesToggle}>
+          <Text style={s.casesToggleT}>{eta} min{rain ? ' · lluvia' : ''} · ajustar a mano</Text>
+          <Icon name={showAdjust ? 'minus' : 'plus'} size={14} color={C.mute} />
+        </Pressable>
+        {showAdjust && (
+          <View style={s.filters}>
+            <View style={s.pill}>
+              <Icon name="clock" size={16} color={C.mute} />
+              <Pressable style={s.stepB} onPress={() => setEta(Math.max(0, eta - 5))}><Icon name="minus" size={16} /></Pressable>
+              <Text style={s.pillT}>{eta} min</Text>
+              <Pressable style={s.stepB} onPress={() => setEta(Math.min(45, eta + 5))}><Icon name="plus" size={16} /></Pressable>
+            </View>
+            <Pressable onPress={() => { setRain(!rain); setPicked(null); }} style={[s.pill, rain && { backgroundColor: '#E0F2FE', borderColor: C.blue2 }]}>
+              <Icon name="rain" size={18} color={rain ? '#0369A1' : C.mute} />
+              <Text style={[s.pillT, rain && { color: '#0369A1' }]}>{rain ? 'Aguacero' : 'Sin lluvia'}</Text>
+            </Pressable>
           </View>
-          <Pressable onPress={() => { setRain(!rain); setPicked(null); }} style={[s.pill, rain && { backgroundColor: '#E0F2FE', borderColor: C.blue2 }]}>
-            <Icon name="rain" size={18} color={rain ? '#0369A1' : C.mute} />
-            <Text style={[s.pillT, rain && { color: '#0369A1' }]}>{rain ? 'Aguacero' : 'Sin lluvia'}</Text>
-          </Pressable>
-        </View>
+        )}
 
         {/* Opciones: lo más útil primero */}
         <Text style={s.h2}>Opciones cerca</Text>

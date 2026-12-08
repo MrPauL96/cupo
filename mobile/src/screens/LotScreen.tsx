@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, Lot, money } from '../api';
@@ -18,6 +18,7 @@ export default function LotScreen({ top = 0 }: { top?: number }) {
   const [session, setSession] = useState<Session | null>(null);
   const [lot, setLot] = useState<Lot | null>(null);
   const [pickId, setPickId] = useState<number | null>(null);
+  const [pickOpen, setPickOpen] = useState(false);
   const [code, setCode] = useState('');
   const [freeIn, setFreeIn] = useState('');
   const [priceIn, setPriceIn] = useState('');
@@ -84,13 +85,29 @@ export default function LotScreen({ top = 0 }: { top?: number }) {
           <>
             <Text style={s.lead}>Para parqueaderos aliados: cuenta tus cupos aquí y los conductores los ven en vivo en el mapa.</Text>
             <Text style={s.label}>Tu parqueadero</Text>
-            <View style={s.wrap}>
-              {lots.map((l) => (
-                <Pressable key={l.id} onPress={() => setPickId(l.id)} style={[s.chip, pickId === l.id && s.chipOn]}>
-                  <Text style={[s.chipT, pickId === l.id && { color: '#fff' }]} numberOfLines={1}>{l.name}</Text>
+            <Pressable onPress={() => setPickOpen(true)} style={s.select}>
+              <Text style={[s.selectT, pickId === null && { color: '#A7B0BF' }]} numberOfLines={1}>
+                {lots.find((l) => l.id === pickId)?.name ?? 'Elige tu parqueadero'}
+              </Text>
+              <Icon name="chevronDown" size={18} color={C.mute} />
+            </Pressable>
+
+            <Modal visible={pickOpen} transparent animationType="fade" onRequestClose={() => setPickOpen(false)}>
+              <Pressable style={s.sheetBg} onPress={() => setPickOpen(false)}>
+                <Pressable style={s.sheet} onPress={(e) => e.stopPropagation()}>
+                  <Text style={s.sheetTitle}>Tu parqueadero</Text>
+                  <ScrollView style={{ maxHeight: 360 }}>
+                    {lots.map((l) => (
+                      <Pressable key={l.id} onPress={() => { setPickId(l.id); setPickOpen(false); }} style={s.sheetRow}>
+                        <Text style={[s.sheetRowT, pickId === l.id && { color: C.blue, fontWeight: '800' }]} numberOfLines={1}>{l.name}</Text>
+                        {pickId === l.id && <Icon name="check" size={18} color={C.blue} />}
+                      </Pressable>
+                    ))}
+                  </ScrollView>
                 </Pressable>
-              ))}
-            </View>
+              </Pressable>
+            </Modal>
+
             <Text style={s.label}>Código de 6 dígitos</Text>
             <TextInput style={s.code} placeholder="000000" placeholderTextColor="#A7B0BF" keyboardType="number-pad" maxLength={6}
               value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ''))} onSubmitEditing={login} />
@@ -160,10 +177,13 @@ const s = StyleSheet.create({
   h1: { ...T, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 },
   lead: { ...T, color: C.mute, fontSize: 15, marginTop: 4, marginBottom: 6 },
   label: { ...T, fontSize: 13, fontWeight: '700', color: C.mute, marginTop: 18, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 14, height: 40, justifyContent: 'center', borderWidth: 1, borderColor: C.line, maxWidth: '100%' },
-  chipOn: { backgroundColor: C.ink, borderColor: C.ink },
-  chipT: { ...T, fontWeight: '700', fontSize: 13 },
+  select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.card, borderRadius: 14, height: 52, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16 },
+  selectT: { ...T, fontSize: 15, fontWeight: '700', flex: 1, marginRight: 8 },
+  sheetBg: { flex: 1, backgroundColor: 'rgba(11,18,32,0.45)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10, paddingBottom: 24, paddingHorizontal: 18, maxHeight: '70%' },
+  sheetTitle: { ...T, fontSize: 16, fontWeight: '800', marginBottom: 6, paddingVertical: 8 },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.line },
+  sheetRowT: { ...T, fontSize: 15, flex: 1, marginRight: 8 },
   code: { ...T, backgroundColor: C.card, borderRadius: 16, height: 58, borderWidth: 1, borderColor: C.line, fontSize: 26, fontWeight: '800', letterSpacing: 8, textAlign: 'center' },
   btn: { height: 56, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnT: { fontFamily: FONT, color: '#fff', fontWeight: '800', fontSize: 16 },

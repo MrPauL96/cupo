@@ -270,10 +270,9 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
           <Text style={s.liveT}>{connected ? 'En vivo' : 'Sin conexión'}</Text>
         </View>
         <View style={[s.legend, shadow(4, 14, 0.12)]}>
-          <View style={[s.legendDot, { backgroundColor: C.free, borderColor: '#fff' }]} /><View style={[s.legendDot, { backgroundColor: C.occ, marginLeft: -4 }]} />
-          <Text style={s.liveT}>Calle (pública)</Text>
-          <Text style={s.legendP}>P</Text>
-          <Text style={s.liveT}>Privado</Text>
+          <View style={[s.legendDot, { backgroundColor: C.free }]} /><Text style={s.liveT}>Libre</Text>
+          <View style={[s.legendDot, { backgroundColor: C.occ }]} /><Text style={s.liveT}>Ocupado</Text>
+          <Text style={s.legendP}>P</Text><Text style={s.liveT}>Privado</Text>
         </View>
       </View>
 
@@ -469,7 +468,10 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
                 <Text style={[s.ringT, { color: probColor(o.probability) }]}>{o.probability}%</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.optName} numberOfLines={1}>{o.name}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Icon name={o.kind === 'zona' ? 'pin' : 'parking'} size={13} color={o.kind === 'zona' ? C.free : C.blue} />
+                  <Text style={s.optName} numberOfLines={1}>{o.name}</Text>
+                </View>
                 <Text style={s.optSub} numberOfLines={1}>{o.walkMinutes} min · {o.freeNow >= 0 ? `${o.freeNow} libres` : 'sin dato'}</Text>
               </View>
               <View style={[s.risk, { backgroundColor: riskColor(o.riskLevel) + '1A' }]}>
@@ -563,7 +565,7 @@ export default function DriverScreen({ top = 0 }: { top?: number }) {
 const T = { fontFamily: FONT, color: C.ink };
 const s = StyleSheet.create({
   live: { position: 'absolute', left: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, height: 28 },
-  legend: { position: 'absolute', left: 14, bottom: 40, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, height: 28 },
+  legend: { position: 'absolute', left: 14, bottom: 40, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, height: 28 },
   liveDot: { width: 8, height: 8, borderRadius: 4 },
   liveT: { ...T, fontSize: 12, fontWeight: '700' },
 

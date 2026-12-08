@@ -55,15 +55,15 @@ export default function CupoMap({ area, zones, lots, dest, best }: MapProps) {
           {A.streets.map((s, i) => s.name && s.label ? label(s.name, s.label, s.rot, 'n' + i) : null)}
           {A.greens.map((g, i) => g.label ? label(g.label, [g.at[0] - g.ry * 0.25, g.at[1]], 0, 'gl' + i, 10, g.color ? '#9DB2E8' : '#7FD39A') : null)}
 
-          {/* Cupos en la calle */}
+          {/* Cupos en la calle: punto bien visible con borde claro, más grande y con halo si está libre */}
           {zones.flatMap((z) => z.spots.map((p) => {
             const [x, y] = xy([p.lat, p.lng]);
             // En vivo = color pleno con brillo; estimado (ejemplo o dato viejo) = más tenue
             const tone = p.occupied ? C.occ : C.free;
             return (
-              <G key={`${z.id}-${p.index}`} opacity={z.confidence === 'vivo' ? 1 : 0.5}>
-                {!p.occupied && z.confidence === 'vivo' && <Circle cx={x} cy={y} r={9} fill={tone} opacity={0.22} />}
-                <Circle cx={x} cy={y} r={4.6} fill={tone} stroke="#0B1326" strokeWidth={1.6} />
+              <G key={`${z.id}-${p.index}`} opacity={z.confidence === 'vivo' ? 1 : 0.6}>
+                {!p.occupied && <Circle cx={x} cy={y} r={12} fill={tone} opacity={0.25} />}
+                <Circle cx={x} cy={y} r={6.5} fill={tone} stroke="#F4F6FA" strokeWidth={2} />
               </G>
             );
           }))}

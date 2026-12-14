@@ -1,5 +1,12 @@
 # Cupo · Valle de Aburrá (piloto)
 
+> **Built with AI agents, not just AI-assisted.** The voice assistant in this app is a real tool-calling agent
+> (Spring AI + Claude), not a prompt wrapped around an API. The model decides which tools to call based on the
+> conversation; it doesn't just generate text.
+> - [`agent/AgentService.java`](backend/src/main/java/co/cupo/agent/AgentService.java) — orchestrates the conversation, keeps history, falls back to deterministic rules if there's no API key (the demo always works).
+> - [`agent/CupoTools.java`](backend/src/main/java/co/cupo/agent/CupoTools.java) — the actual `@Tool` methods the agent can call: search live parking options, reserve a spot, list known destinations.
+> - Jump to [§3 "Cómo está armado el agente"](#3-cómo-está-armado-el-agente) below for the full flow (voice → text → tool calls → spoken answer).
+
 Encuentra dónde parquear en Medellín. Hay dos apps conectadas en tiempo real y un agente de voz:
 
 - **Conductor:** mapa de cupos libres y ocupados, recomendaciones con probabilidad de cupo y riesgo (lluvia + árboles, inseguridad), y un agente al que le hablas: *"Voy para el Primer Parque, llego en 10 minutos"*.

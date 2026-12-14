@@ -1,4 +1,4 @@
-package co.cupo.parking;
+package co.cupo.parking.store;
 
 import co.cupo.live.LiveUpdates;
 import co.cupo.model.Models.Destination;

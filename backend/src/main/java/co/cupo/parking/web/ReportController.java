@@ -1,5 +1,6 @@
-package co.cupo.parking;
+package co.cupo.parking.web;
 
+import co.cupo.parking.report.ReportService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;

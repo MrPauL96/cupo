@@ -1,5 +1,8 @@
-package co.cupo.parking;
+package co.cupo.parking.report;
 
+import co.cupo.parking.recommendation.Freshness;
+import co.cupo.parking.recommendation.RecommendationService;
+import co.cupo.parking.store.ParkingStore;
 import co.cupo.live.LiveUpdates;
 import co.cupo.model.Models.ParkingLot;
 import co.cupo.model.Models.Zone;

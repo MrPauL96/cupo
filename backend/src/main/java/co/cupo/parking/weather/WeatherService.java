@@ -1,4 +1,4 @@
-package co.cupo.parking;
+package co.cupo.parking.weather;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;

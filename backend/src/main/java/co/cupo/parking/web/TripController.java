@@ -1,5 +1,6 @@
-package co.cupo.parking;
+package co.cupo.parking.web;
 
+import co.cupo.parking.store.ParkingStore;
 import co.cupo.persist.TripRepo;
 import co.cupo.persist.TripLog;
 import org.springframework.web.bind.annotation.*;

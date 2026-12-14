@@ -1,5 +1,7 @@
-package co.cupo.parking;
+package co.cupo.parking.recommendation;
 
+import co.cupo.parking.report.ReportService;
+import co.cupo.parking.store.ParkingStore;
 import co.cupo.model.Models.Destination;
 import co.cupo.model.Models.ParkingLot;
 import co.cupo.model.Models.Zone;
@@ -216,7 +218,7 @@ public class RecommendationService {
         return Math.max(1, (int) Math.round(haversineMeters(lat, lng, d.lat(), d.lng()) / 80));
     }
 
-    static double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+    public static double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
         double r = 6_371_000, dLat = Math.toRadians(lat2 - lat1), dLng = Math.toRadians(lng2 - lng1);
         double a = Math.pow(Math.sin(dLat / 2), 2)
                 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(dLng / 2), 2);

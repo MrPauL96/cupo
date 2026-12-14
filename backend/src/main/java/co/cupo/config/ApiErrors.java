@@ -1,8 +1,8 @@
 package co.cupo.config;
 
-import co.cupo.parking.ParkingController;
-import co.cupo.parking.ParkingStore;
-import co.cupo.parking.ReportService;
+import co.cupo.parking.report.ReportService;
+import co.cupo.parking.store.ParkingStore;
+import co.cupo.parking.web.ParkingController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;

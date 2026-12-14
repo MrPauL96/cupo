@@ -1,5 +1,6 @@
-package co.cupo.parking;
+package co.cupo.parking.recommendation;
 
+import co.cupo.parking.store.ParkingStore;
 import co.cupo.persist.OccupancySnapshot;
 import co.cupo.persist.SnapshotRepo;
 import org.slf4j.Logger;

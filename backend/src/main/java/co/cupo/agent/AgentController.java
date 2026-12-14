@@ -1,6 +1,6 @@
 package co.cupo.agent;
 
-import co.cupo.parking.ParkingController;
+import co.cupo.parking.web.ParkingController;
 import co.cupo.util.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;

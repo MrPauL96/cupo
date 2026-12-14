@@ -1,11 +1,11 @@
 package co.cupo.agent;
 
 import co.cupo.model.Models.Destination;
-import co.cupo.parking.GeocodeService;
-import co.cupo.parking.ParkingStore;
-import co.cupo.parking.RecommendationService;
-import co.cupo.parking.RecommendationService.Option;
-import co.cupo.parking.WeatherService;
+import co.cupo.parking.geocode.GeocodeService;
+import co.cupo.parking.recommendation.RecommendationService;
+import co.cupo.parking.recommendation.RecommendationService.Option;
+import co.cupo.parking.store.ParkingStore;
+import co.cupo.parking.weather.WeatherService;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 

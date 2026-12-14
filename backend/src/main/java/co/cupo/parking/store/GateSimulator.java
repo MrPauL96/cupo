@@ -1,4 +1,4 @@
-package co.cupo.parking;
+package co.cupo.parking.store;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;

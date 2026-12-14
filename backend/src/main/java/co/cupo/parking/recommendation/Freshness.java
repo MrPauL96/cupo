@@ -1,4 +1,4 @@
-package co.cupo.parking;
+package co.cupo.parking.recommendation;
 
 import java.time.Duration;
 import java.time.Instant;

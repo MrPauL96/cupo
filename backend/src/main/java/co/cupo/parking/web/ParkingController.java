@@ -1,5 +1,11 @@
-package co.cupo.parking;
+package co.cupo.parking.web;
 
+import co.cupo.parking.geocode.GeocodeService;
+import co.cupo.parking.recommendation.Freshness;
+import co.cupo.parking.recommendation.RecommendationService;
+import co.cupo.parking.report.ReportService;
+import co.cupo.parking.store.ParkingStore;
+import co.cupo.parking.weather.WeatherService;
 import co.cupo.model.Models.Destination;
 import co.cupo.model.Models.ParkingLot;
 import co.cupo.model.Models.Spot;
